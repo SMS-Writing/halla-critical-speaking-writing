@@ -175,3 +175,14 @@ body.haspres #ctpill{bottom:auto;top:calc(130px + env(safe-area-inset-top))}
 .rp.ghost em,.ochip.ghost em{font-style:normal;font-size:10.5px;background:var(--gold-soft);color:#7d6424;border-radius:999px;padding:0 6px;margin-left:4px;font-weight:800}
 .ochip.ghost{cursor:default}
 .sumstate{font-size:13px;color:#7a5a00;background:#fff8e6;border-radius:8px;padding:0 10px;margin-top:6px}.sumstate:not(:empty){padding:6px 10px}
+/* 0단계 수업 전 준비 */
+.sgh.pre{background:#eceef3;color:var(--h-gray)}
+.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.pgrid>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fbfcfe}
+.pgrid small{display:block;color:var(--sub);font-size:12px;margin-top:2px}
+.pchk{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#eef0f5;color:#a3a6b3;font-size:12px;font-weight:900;margin-right:5px}.pchk.ok{background:#1f8a5b;color:#fff}
+.tline{display:flex;flex-direction:column;gap:10px;border-left:3px solid var(--h-light);margin:6px 0 8px 8px;padding-left:14px}
+.tl{display:flex;gap:10px;align-items:flex-start}.tl ul{margin:4px 0 0 18px;padding:0}.tl li{margin:2px 0}
+.tlb{flex:none;font-size:12px;color:#fff;border-radius:999px;padding:2px 10px;margin-left:-27px;margin-top:1px}.tlb.t1{background:var(--h-blue)}.tlb.t2{background:var(--h-dark)}.tlb.t3{background:var(--h-gold)}
+.flowmini{display:flex;flex-direction:column;gap:6px}.flowmini>div{display:flex;gap:10px;align-items:baseline;border-radius:10px;padding:8px 10px;background:#f6f9fd}
+.flowmini b{flex:none;min-width:84px;color:var(--h-dark)}
+@media(max-width:640px){.pgrid{grid-template-columns:1fr 1fr}.tl{flex-direction:column;gap:2px}.tlb{margin-left:-22px}.flowmini>div{flex-direction:column;gap:2px}}

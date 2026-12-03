@@ -16,7 +16,7 @@ function loadJS(src) { return new Promise((ok, no) => { const s = document.creat
 
 /* ================= 단계 · 시간표 ================= */
 const STEPS = [
- { t: '시작하기', st: '시작', gk: 'g0', s: '흐름 · 시간 · 준비물', art: 0, sc: 0 },
+ { t: '수업 전 준비', st: '준비', gk: 'g0', s: '가입 · 글 올리기 · 흐름', art: 0, sc: 0 },
  { t: '요약문 올리기', st: '요약문', gk: 'g1', s: '수업 시작 · 3분', g: '1단계 · 혼자', art: 1, sc: 0 },
  { t: 'AI에게 검토받기', st: 'AI 검토', gk: 'g1', s: '8분', g: '1단계 · 혼자', art: 5, sc: 5 },
  { t: '수용 여부 정하기', st: '수용 여부', gk: 'g1', s: '6분', g: '1단계 · 혼자', art: 6, sc: 6 },
@@ -320,32 +320,64 @@ function render() {
  if (ME.role === 'teacher') { renderTeacher(); restore(K); return }
  const cur = STEPS[UI.step], nd = STEPS.slice(1).filter((s, i) => done(i + 1)).length;
  $('#flow').innerHTML = `<div class="smenu">
-  <span class="sgh g0"></span><span class="sgh g1">수업 · 혼자</span><span class="sgh g2">수업 · 조별</span><span class="sgh gh">집에서</span>
-  ${STEPS.map((s, i) => `<button class="sm ${s.gk} ${UI.step === i ? 'on' : ''} ${i && done(i) ? 'done' : ''}" onclick="go(${i})" title="${s.t}"><i>${i && done(i) ? '✓' : i || '★'}</i><b>${s.st}</b><small>${s.s.split(' · ')[0]}</small></button>`).join('')}</div>
- <div class="snow"><b>${UI.step ? UI.step + '. ' : ''}${cur.t}</b><span>${cur.s}</span><em>${nd}/6 완료</em></div>`;
+  <span class="sgh g0 pre">수업 전</span><span class="sgh g1">수업 · 혼자</span><span class="sgh g2">수업 · 조별</span><span class="sgh gh">집에서</span>
+  ${STEPS.map((s, i) => `<button class="sm ${s.gk} ${UI.step === i ? 'on' : ''} ${i && done(i) ? 'done' : ''}" onclick="go(${i})" title="${s.t}"><i>${i && done(i) ? '✓' : i}</i><b>${s.st}</b><small>${s.s.split(' · ')[0]}</small></button>`).join('')}</div>
+ <div class="snow"><b>${UI.step}. ${cur.t}</b><span>${cur.s}</span><em>${nd}/6 완료</em></div>`;
  $('#main').innerHTML = VIEWS[UI.step]() + navBtns();
  restore(K);
  try { if (typeof SCENE !== 'undefined' && UI.step > 0) SCENE.place(STEPS[UI.step].sc) } catch (e) { }
  ctPaint(); document.body.classList.toggle('haspres', UI.step === 4 && !!presenter()); if (UI.step === 4) { tPaint(); $('#main').insertAdjacentHTML('beforeend', presHTML()) }
  const on = document.querySelector('.sstep.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
-function hero(i, lead, cheer) { const s = STEPS[i]; return `<section class="hero">${i && done(i) ? '<span class="ribbon">✓ 완료한 단계</span>' : ''}<div class="htext"><span class="hstep">${i ? s.g : '시작하기'}</span><h2>${s.t}</h2><p class="lead">${lead}</p>${cheer ? `<p class="cheer">✦ ${cheer}</p>` : ''}</div><div class="hart">${typeof ART !== 'undefined' ? ART.hero(s.art) : ''}</div></section>` }
+function hero(i, lead, cheer) { const s = STEPS[i]; return `<section class="hero">${i && done(i) ? '<span class="ribbon">✓ 완료한 단계</span>' : ''}<div class="htext"><span class="hstep">${i ? s.g : '0단계 · 수업 전'}</span><h2>${s.t}</h2><p class="lead">${lead}</p>${cheer ? `<p class="cheer">✦ ${cheer}</p>` : ''}</div><div class="hart">${typeof ART !== 'undefined' ? ART.hero(s.art) : ''}</div></section>` }
 function navBtns() { const i = UI.step; return `<div class="row snav">${i > 0 ? `<button class="btn" onclick="go(${i - 1})">← ${STEPS[i - 1].t}</button>` : '<span></span>'}${i < STEPS.length - 1 ? `<button class="btn p" onclick="go(${i + 1})">다음: ${STEPS[i + 1].t} →</button>` : ''}</div>` }
 
 /* ---------- 0. 시작하기 ---------- */
 function v0() {
- return hero(0, '요약문 하나로 <b>AI 피드백</b>과 <b>동료 피드백</b>을 받고, 무엇을 받아들일지 스스로 판단해 <b>수정 계획</b>을 세웁니다. 수업은 60분 안에 끝납니다.', '오늘은 말하고, 듣고, 고를 줄 아는 사람이 되는 날입니다.')
-  + circuit() + rosterTable() + `<div class="card"><h3>수업 전에 준비할 것 두 가지</h3>
-  <ol class="big"><li><b>내 글의 요약문</b> (A4 1장 가량) — 파일이나 메모장에 저장해 두세요.</li>
-  <li><b>지정 동료 원문 검토 글</b> — 지정 동료(조에서 내 다음 순서)의 원문 전체를 읽고 <b>내용 · 구성 · 표현</b> 면에서 검토한 글. 4단계 ‘조 모임’ 화면에서 수업 전에 미리 올려도 됩니다.</li></ol>
-  ${TARGET ? `<div class="notice i">👉 내 지정 동료: <b>${esc(TARGET.name)}</b> ${MYREV ? ` · 나를 검토하는 동료: <b>${esc(MYREV.name)}</b>` : ''}</div>` : `<div class="notice w">아직 조 편성에 내 이름이 연결되지 않았습니다. 교수자에게 알려 주세요.</div>`}</div>
-  <div class="card"><h3>60분 시간표</h3><table class="tb tt"><tr><th>시간</th><th>활동</th><th>무엇을</th></tr>
+ const myD = UI.myDrafts || [], sumOk = len(W.summary) > 0, revOk = (REVS.given || []).some(r => TARGET && r.author === TARGET.student);
+ const chk = (ok, t) => `<span class="pchk ${ok ? 'ok' : ''}">${ok ? '✓' : '○'}</span>${t}`;
+ if (!UI.myDraftsLoaded) { UI.myDraftsLoaded = 1; API.draftsFor(ME.id, ME.name).then(L => { UI.myDrafts = (L || []).filter(d => d.student === ME.id || d.owner_name === ME.name); if (UI.step === 0) render() }) }
+ return hero(0, '수업 <b>전에</b> 끝내 둘 일입니다. 가입하고, 글 두 가지를 기한 안에 올려 두면 수업 시간에는 <b>말하고 듣고 고르는 일</b>에만 집중할 수 있습니다.', '준비한 만큼 수업이 가벼워집니다.')
+  + `<div class="card prep"><h3>✅ 내 준비 상황</h3><div class="pgrid">
+   <div>${chk(true, '<b>홈페이지 가입</b>')}<small>지금 로그인되어 있으면 완료</small></div>
+   <div>${chk(myD.length, '<b>내 원문(초고) 올리기</b>')}<small>1차 기한</small></div>
+   <div>${chk(sumOk, '<b>요약문 올리기</b>')}<small>1차 기한</small></div>
+   <div>${chk(revOk, '<b>지정 동료 피드백 글 올리기</b>')}<small>2차 기한</small></div></div>
+   ${TARGET ? `<div class="notice i" style="margin-top:10px">👉 내 지정 동료: <b>${esc(TARGET.name)}</b>${MYREV ? ` · 나를 피드백하는 동료: <b>${esc(MYREV.name)}</b>` : ''}</div>` : ''}</div>
+
+  <div class="card"><h3>① 홈페이지 가입 <span class="hint">· 첫 수업 전까지</span></h3>
+  <ol class="big"><li>홈페이지 주소로 들어가 <b>‘처음 가입’</b>을 누릅니다.</li><li><b>실명</b>, 이메일, 비밀번호(8자 이상), 교수자가 알려 준 <b>수업 참여 코드</b>를 넣습니다.</li><li>가입 이름이 조 편성표의 이름과 같아야 내 조와 지정 동료가 자동으로 연결됩니다.</li></ol></div>
+
+  <div class="card"><h3>② 글 올리기 — 기한이 두 번입니다</h3>
+  <div class="tline">
+   <div class="tl"><b class="tlb t1">1차 기한</b><div><b>내 글 두 가지 올리기</b>
+    <ul><li><b>보고서 초고(원문)</b>: A4 5매 가량. 지정 동료가 읽고 피드백할 글입니다. 아래 ‘내 원문 올리기’에서 올립니다.</li>
+    <li><b>요약문</b>: 초고를 <b>A4 1장 가량</b>으로 요약한 글. <a href="#" onclick="go(1);return false">① 요약문 올리기</a>에서 올립니다.</li></ul></div></div>
+   <div class="tl"><b class="tlb t2">2차 기한</b><div><b>지정 동료 원문에 대한 피드백 글 올리기</b>
+    <ul><li>1차 기한 뒤 올라온 <b>지정 동료의 원문</b>을 읽고 <b>내용 · 구성 · 표현</b> 면에서 피드백 글을 씁니다.</li>
+    <li><a href="#" onclick="go(4);return false">④ 조 모임</a> 화면의 ‘지정 동료에게 줄 검토 글’에 올립니다. 보고서 초고 검토 항목을 참고하세요.</li></ul></div></div>
+   <div class="tl"><b class="tlb t3">수업 전날</b><div><b>모두 올라왔는지 확인</b> — 원문 · 요약문 · 피드백 글. 수업 시간에는 새로 쓰지 않고 바로 시작합니다.</div></div>
+  </div>
+  <p class="hint">두 기한 사이에 며칠 시차를 두는 이유: 동료가 내 원문을 미리 읽고 피드백 글을 쓸 시간이 필요하기 때문입니다. 정확한 날짜는 교수자 공지를 따르세요.</p>
+
+  <h4 style="margin:14px 0 4px">📄 내 원문(초고) 올리기</h4>
+  ${myD.length ? myD.map(d => `<div class="row mydr" style="justify-content:space-between;margin:4px 0"><span>📄 ${esc(d.file_name || d.title || '원문')} · ${esc(fmt(d.created_at))}</span>${d.uploaded_by === ME.id ? `<button class="btn s" onclick="myDraftDel('${d.id}')">🗑 취소</button>` : '<span class="hint">교수자가 올림</span>'}</div>`).join('') : '<p class="hint">아직 올린 원문이 없습니다.</p>'}
+  <label class="btn ${myD.length ? '' : 'p'}">⬆ 원문 파일 올리기 (.docx · .hwpx · .pdf · .txt)<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="myDraftUp(this.files[0])"></label>
+  <p class="hint">다시 올리면 새 파일이 먼저 보입니다. 올린 원문은 <b>지정 동료와 교수자</b>가 읽습니다.</p></div>
+
+  <div class="card"><h3>③ 수업 흐름 미리 보기 <span class="hint">· 지난 시간에 안내</span></h3>
+  <div class="flowmini">
+   <div><b>혼자 · 20분</b><span>요약문 확인 → AI에게 요약문 검토받기 → 지적마다 수용 · 부분 수용 · 보류와 이유</span></div>
+   <div><b>조별 · 35분</b><span>1인 7분: 내 요약문과 AI 피드백 발표 2분 → 지정 동료가 준비한 피드백 3분 → 나머지 조원 2분 (들은 피드백은 바로 기록)</span></div>
+   <div><b>집에서</b><span>받은 피드백 수용 여부 · 도움 정도 평가 → 수정 계획 제출</span></div></div></div>
+  ` + rosterTable() + circuit()
+  + `<div class="card"><h3>60분 시간표</h3><table class="tb tt"><tr><th>시간</th><th>활동</th><th>무엇을</th></tr>
   <tr><td>0–3분</td><td>접속·안내</td><td>로그인, 오늘 흐름 확인</td></tr>
-  <tr><td>3–6분</td><td>① 요약문 올리기</td><td>준비한 요약문을 통째로 붙여 넣거나 파일로 올리기</td></tr>
+  <tr><td>3–6분</td><td>① 요약문 확인</td><td>미리 올린 요약문 확인 (안 올렸으면 지금 올리기)</td></tr>
   <tr><td>6–14분</td><td>② AI에게 검토받기</td><td>프롬프트 복사 → AI에 붙여 넣기 → 지적을 내 말로 정리</td></tr>
   <tr><td>14–20분</td><td>③ 수용 여부 정하기</td><td>AI 지적마다 수용 · 부분 수용 · 보류와 이유</td></tr>
-  <tr><td>20–21분</td><td>조별로 모이기</td><td>4~5명이 한 조</td></tr>
-  <tr><td>21–56분</td><td>④ 조 모임</td><td>1인 7분 × 5명: 발표 2분 → 지정 동료 3분 → 나머지 조원 2분 (4명 조는 28분)</td></tr>
+  <tr><td>20–21분</td><td>조별로 모이기</td><td>5명이 한 조</td></tr>
+  <tr><td>21–56분</td><td>④ 조 모임</td><td>1인 7분 × 5명: 발표 2분 → 지정 동료 3분 → 나머지 조원 2분</td></tr>
   <tr><td>56–60분</td><td>정리</td><td>집에서 할 일 확인</td></tr>
   <tr><td>집에서</td><td>⑤ ⑥</td><td>받은 피드백 수용 여부 · 도움 정도 평가 → 수정 계획 제출</td></tr></table></div>
   <div class="card"><h3>꼭 지킬 것</h3><ul>
@@ -354,6 +386,12 @@ function v0() {
   <li>동료 피드백에 성의 없이 참여하면 학기 초에 공지한 대로 <b>태도 점수가 감점</b>될 수 있습니다.</li>
   <li>모든 것은 <b>취소하고 다시 올릴 수 있습니다.</b> 빈칸이 있어도 제출됩니다.</li></ul></div>`;
 }
+async function myDraftUp(f) {
+ if (!f) return; let t; try { t = (await readAnyFile(f)).trim() } catch (e) { return toast(e.message) } if (!t) return toast('내용이 비어 있습니다.');
+ if (!confirm(`이 원문을 올릴까요?\n\n${f.name} (${t.length.toLocaleString()}자)\n\n올리면 지정 동료와 교수자가 읽을 수 있습니다.`)) return;
+ try { await API.addDraft({ class_code: ME.class_code, owner_name: ME.name, student: ME.id, title: f.name.replace(/\.[^.]+$/, ''), body: t, file_name: f.name }); UI.myDraftsLoaded = 0; render(); toast('✅ 원문을 올렸습니다. 지정 동료와 교수자가 읽을 수 있습니다.') } catch (e) { toast('올리지 못했습니다: ' + e.message) }
+}
+async function myDraftDel(id) { if (!confirm('올린 원문을 취소(삭제)할까요? 다시 올릴 수 있습니다.')) return; try { await API.delDraft(id); UI.myDraftsLoaded = 0; render(); toast('원문을 취소했습니다.') } catch (e) { toast('취소하지 못했습니다: ' + e.message) } }
 
 /* ---------- 1. 요약문 올리기 ---------- */
 // 요약문: 쓰는 동안은 '임시 저장'(이 기기에만, 아무에게도 안 보임) → '올리기' 확인 → 우리 조 동료와 교수자에게 공개
@@ -364,7 +402,7 @@ function sumTyping(v) { sumDraftSet(v); const h = $('#sumState'); if (h) h.inner
 function v1() {
  const has = len(W.summary) > 0, editing = !has || UI.sumEditing, d = sumDraftGet();
  const draft = d != null ? d : (UI.sumEditing ? W.summary : '');
- return hero(1, '준비한 요약문(A4 1장 가량)을 <b>통째로</b> 올립니다. 단락을 나누거나 분석할 필요는 없습니다.', '첫 독자는 AI, 다음 독자는 동료입니다.')
+ return hero(1, '보고서 초고를 <b>A4 1장 가량</b>으로 요약한 글을 <b>통째로</b> 올립니다. <b>수업 전(1차 기한)</b>에 올려 두고, 수업 시간에는 확인만 합니다.', '첫 독자는 AI, 다음 독자는 동료입니다.')
   + `<div class="card"><h3>내 요약문 ${has ? `<span class="badge ok">공개됨</span>` : `<span class="badge wip">아직 안 올림</span>`}</h3>
   ${has ? `<div class="substat good">✅ <b>요약문을 올렸습니다.</b> ${esc(fmt(W.summary_at))} · <b>우리 조 동료와 교수자에게 공개</b>되었습니다. 조 모임 때 조원 화면에 이 요약문이 뜹니다.</div>` : ''}
   ${SAVEHINT('요약문은')}
