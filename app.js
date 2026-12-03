@@ -294,7 +294,8 @@ async function doSignup() {
  if (error && /registered|exists/i.test(error.message)) { const r = await db.auth.signInWithPassword({ email, password: pw }); error = r.error; data = r.data }
  if (error) return showLogin('가입하지 못했습니다: ' + error.message, 'up');
  if (!data.session) return showLogin('가입 확인 메일을 보냈습니다. 메일의 링크를 누른 뒤 로그인하세요. (교수자가 Supabase에서 메일 확인을 끄면 바로 쓸 수 있습니다)', 'in');
- const r = await db.rpc('join_class', { p_name: name, p_code: code, p_teacher_code: tcode || null, p_dept: (($('#dp') || {}).value || '').trim(), p_sid: (($('#sd') || {}).value || '').trim() });
+ let r = await db.rpc('join_class', { p_name: name, p_code: code, p_teacher_code: tcode || null, p_dept: (($('#dp') || {}).value || '').trim(), p_sid: (($('#sd') || {}).value || '').trim() });
+ if (r.error && /function|schema cache|PGRST202/i.test(r.error.message + (r.error.code || ''))) r = await db.rpc('join_class', { p_name: name, p_code: code, p_teacher_code: tcode || null }); // 새 SQL을 아직 실행하지 않은 경우
  if (r.error) return showLogin(r.error.message, 'up');
  ME = await API.me(); await afterLogin();
 }
