@@ -330,6 +330,7 @@ const nameOf = id => { const g = GROUP.find(x => x.student === id); if (g) retur
 const STASH = {}; // 아직 ‘추가·올리기’를 누르지 않은 글: 다른 단계에 다녀와도 남아 있음
 function stash() { typedInputs().forEach(e => STASH[e.id] = e.value) }
 function go(i, fromHist) {
+ aiCommit();
  stash();
  if (!fromHist && i !== UI.step) try { history.pushState({ st: i }, '', '#' + i) } catch (e) { }
  if (i === 4) loadGSum();
@@ -529,12 +530,14 @@ function v2() {
   <div class="pastehow">👆 <b>휴대폰:</b> 칸을 <b>길게 누르고 → ‘붙여넣기’</b> &nbsp;·&nbsp; 💻 <b>PC:</b> 칸을 누르고 <b>Ctrl+V</b></div>
   ${AIKEYS.map(aiRawBox).join('')}</div>
   <div class="card"><h3>② AI 지적을 내 말로 정리</h3>${SAVEHINT('AI 지적 정리가 길어지면')}
-  <p class="hint">위에 붙여 넣은 AI 답변을 보면서, 그대로 옮기지 말고 무엇이 왜 문제라고 했는지 <b>한 줄씩</b> 적으세요. 다음 단계 ‘수용 여부 정하기’에서 지적마다 <b>수용 · 부분 수용 · 보류</b>를 고르고 이유를 씁니다.</p>
+  <p class="hint"><b>한 줄에 지적 하나</b>씩 쓰고 ‘＋ 추가’를 누르세요. (누르지 않고 다음으로 가도 쓴 내용은 자동으로 추가됩니다.) 위에 붙여 넣은 AI 답변을 보면서, 그대로 옮기지 말고 무엇이 왜 문제라고 했는지 <b>한 줄씩</b> 적으세요. 다음 단계 ‘수용 여부 정하기’에서 지적마다 <b>수용 · 부분 수용 · 보류</b>를 고르고 이유를 씁니다.</p>
   ${W.ai.items.map((x, j) => `<div class="aiitem"><b>${j + 1}</b><span>${br(x.t)}</span><button class="btn s" onclick="aiDel(${j})">삭제</button></div>`).join('')}
   <div class="row" style="align-items:flex-start"><textarea class="t" id="aiNew" rows="2" placeholder="예: 근거가 하나뿐이라 주장을 뒷받침하기에 약하다고 함 (2단락)" style="flex:1"></textarea><button class="btn p" onclick="aiAdd()">＋ 추가</button></div>
   <label class="f" style="margin-top:12px">AI 답 전체에 대한 내 메모 (선택)</label><textarea class="t" rows="3" oninput="W.ai.text=this.value;save('ai')">${esc(W.ai.text)}</textarea>
   <div class="row" style="margin-top:12px"><button class="btn p" onclick="go(3)">다음: 수용 여부 정하기 →</button><span class="hint">칸을 다 채우지 않아도 넘어갈 수 있습니다.</span></div></div>`;
 }
+// ‘＋ 추가’를 안 눌러도 칸에 쓴 지적은 다음 화면으로 갈 때 자동으로 추가 (줄마다 하나씩)
+function aiCommit() { const e = $('#aiNew'); if (!e || !W || !e.value.trim()) return 0; const L = e.value.split('\n').map(x => x.trim()).filter(Boolean); L.forEach(t => W.ai.items.push({ id: uid(), t, v: '', why: '' })); clr('aiNew'); save('ai'); toast(`쓴 지적 ${L.length}개를 자동으로 추가했습니다.`); return L.length }
 function aiAdd() { const v = ($('#aiNew').value || '').trim(); if (!v) return toast('내용이 비어 있습니다.'); clr('aiNew'); W.ai.items.push({ id: uid(), t: v, v: '', why: '' }); save('ai'); render() }
 const AIKEYS = ['chatgpt', 'claude', 'gemini'], AIICON = { chatgpt: '🤖', claude: '✳️', gemini: '✦' };
 function aiRaws() { const a = W.ai; a.raws = a.raws || {}; if (len(a.raw) && !a.raws.chatgpt) { a.raws.chatgpt = { t: a.raw, at: a.raw_at || null }; delete a.raw; delete a.raw_at } return a.raws }
@@ -585,7 +588,7 @@ function v3() {
   + (W.ai.items.length ? W.ai.items.map((x, j) => `<div class="card dec"><div class="dq"><b>${j + 1}</b> ${br(x.t)}</div>
    <div class="vbtns">${AIVERD.map(v => `<button class="btn s ${av(x.v) === v ? 'p' : ''}" onclick="aiVerd(${j},'${v}')">${v}</button>`).join('')}${x.v ? `<button class="btn s" onclick="aiVerd(${j},'')">선택 취소</button>` : ''}</div>
    <textarea class="t" rows="2" placeholder="이유: 왜 그렇게 판단했나요? 받아들인다면 어떻게 고칠 건가요? 보류한다면 왜인가요?" oninput="W.ai.items[${j}].why=this.value;save('ai')">${esc(x.why)}</textarea></div>`).join('')
-   : `<div class="card"><div class="notice i">아직 정리한 AI 지적이 없습니다. <b>비워 둔 채 다음 단계로 넘어가도 됩니다.</b> 지금 적고 싶으면 아래에 한 줄씩 추가하세요.</div>
+   : `<div class="card">${len(W.ai.text) ? `<div class="notice a" style="margin-bottom:8px">📝 <b>AI 답 전체 메모</b>에 쓴 내용<br>${br(W.ai.text)}<br><span class="hint">메모는 수용 여부 항목이 아닙니다. 지적으로 정리하려면 아래에 한 줄씩 추가하세요.</span></div>` : ''}<div class="notice i">아직 정리한 AI 지적이 없습니다. <b>비워 둔 채 다음 단계로 넘어가도 됩니다.</b> 지금 적고 싶으면 아래에 한 줄씩 추가하세요.</div>
    <div class="row" style="align-items:flex-start;margin-top:8px"><textarea class="t" id="aiNew" rows="2" placeholder="예: 근거가 하나뿐이라 약하다고 함 (2단락)" style="flex:1"></textarea><button class="btn p" onclick="aiAdd()">＋ 추가</button></div>
    <div class="row" style="margin-top:8px"><button class="btn" onclick="go(2)">← AI 검토로 돌아가기</button></div></div>`);
 }
