@@ -28,10 +28,16 @@ const PLAN60 = [ // 수업 타이머 프리셋 (합계 60분)
  ['접속·안내', 3], ['요약문 올리기', 3], ['AI에게 검토받기', 8], ['수용 여부 정하기', 6], ['조별로 모이기', 1], ['조 모임', 35], ['정리·집에서 할 일', 4]];
 const SEGS = [['🎤 발표: 요약문 · AI 피드백 · 수용 여부', 120], ['📝 지정 동료: 준비한 검토 글로 피드백', 180], ['💬 나머지 조원: 떠오른 생각', 120]];
 const VERD = ['수용', '부분 수용', '보류'];
+const CHECK = [
+ ['주제 · 내용', ['주제의 명료함', '내용의 독창성'], ['주제가 의미 있고 잘 드러나는가?', '주제에서 벗어나거나 누락된 내용은 없는가?']],
+ ['구성', ['논리적 흐름', '글의 구성'], ['글쓴이의 생각이 논리적으로 전개되었는가?', '단락의 기능이 분명한가?', '단락들이 논리적으로 배열되고 있는가?']],
+ ['단락', ['단락의 의미 기능', '연결성, 일관성', '단락 구성'], ['단락의 핵심 문장이 잘 드러나는가?', '뒷받침 문장이 긴밀하게 연결되었는가?', '문장 간에 사용된 지시어, 연결어는 적절한가?']],
+ ['문장', ['정확성', '간결성'], ['한 문장이 하나의 생각을 표현하는가?', '문장의 각 부분들이 서로 잘 어울리는가?', '표현이나 용어는 적절한가?']]];
+function checkTable() { return `<table class="tb chk"><tr><th>퇴고의 대상</th><th>기준</th><th>검토 항목</th></tr>${CHECK.map(([a, b, c]) => `<tr><td><b>${a}</b></td><td>${b.map(x => '· ' + x).join('<br>')}</td><td>${c.map(x => '✓ ' + x).join('<br>')}</td></tr>`).join('')}</table>` }
 const HELP = [[5, '아주 도움이 됨'], [4, '도움이 됨'], [3, '보통'], [2, '조금'], [1, '거의 안 됨']];
 
 /* ================= 상태 ================= */
-let db = null, ME = null, W = null, GROUP = [], TARGET = null, MYREV = null, TDRAFT = null, REVS = { given: null, recv: [] }, RATES = [], PLAN = null, CLASSES = [], TD = null;
+let GSUM = [], db = null, ME = null, W = null, GROUP = [], TARGET = null, MYREV = null, TDRAFT = null, REVS = { given: null, recv: [] }, RATES = [], PLAN = null, CLASSES = [], TD = null;
 const UI = { step: 0, tpage: 'dash', tclass: null, view: null, sOpen: true };
 const blankWork = () => ({ summary: '', summary_name: '', summary_at: null, ai: { text: '', items: [] }, notes: [], peer: {}, plan: { what: '', how: '', when: '', done: false, at: null }, status: '진행 중' });
 
@@ -74,6 +80,10 @@ const API = {
   if (!LIVE) { const me = DEMO.d.roster.find(r => r.student === ME.id); return me ? DEMO.d.roster.filter(r => r.class_code === me.class_code && r.grp === me.grp).sort((a, b) => a.ord - b.ord) : [] }
   try { await db.rpc('link_roster') } catch (e) { }
   const r = await db.rpc('my_group'); return r.error ? [] : (r.data || []);
+ },
+ async groupSummaries() { // 우리 조 학생들의 요약문과 AI 판단 (조 모임에서 발표자 요약문을 띄우는 데 씀)
+  if (!LIVE) { const ids = GROUP.map(g => g.student).filter(Boolean); return DEMO.d.work.filter(w => ids.includes(w.owner)).map(w => ({ student: w.owner, summary: w.summary, ai: w.ai })) }
+  const r = await db.rpc('s2_group_summaries'); return r.error ? null : (r.data || []);
  },
  async draftsFor(stu, name) {
   if (!LIVE) return DEMO.d.drafts.filter(d => d.student === stu).sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -250,7 +260,7 @@ async function afterLogin() {
  if (err) { FAIL = 1; warn(err) }
  offerBackup();
  try { UI.step = +(localStorage.getItem('lw-simple-step-' + ME.id) || 0) } catch (e) { }
- await loadPeers(); await loadTimer(); render();
+ await loadPeers(); await loadTimer(); if (UI.step === 4) { const L = await API.groupSummaries(); GSUM = L || []; UI.gsumMissing = L === null } render();
  setInterval(loadTimer, 20000); setInterval(ctPaint, 1000);
 }
 function drawWho() {
@@ -268,14 +278,17 @@ async function loadPeers() {
 const nameOf = id => { const g = GROUP.find(x => x.student === id); if (g) return g.name; if (TD) { const p = TD.profiles.find(x => x.id === id); if (p) return p.name } return '동료' };
 
 /* ================= 화면 그리기 ================= */
+const STASH = {}; // 아직 ‘추가·올리기’를 누르지 않은 글: 다른 단계에 다녀와도 남아 있음
+function stash() { typedInputs().forEach(e => STASH[e.id] = e.value) }
 function go(i) {
- const un = typedInputs(); if (un.length && !confirm('아직 ‘추가 · 올리기’를 누르지 않은 글이 있습니다. 이동하면 지워집니다.\n그래도 이동할까요?')) return;
+ stash();
+ if (i === 4) loadGSum();
  UI.step = i; try { localStorage.setItem('lw-simple-step-' + ME.id, i) } catch (e) { } closeModal(); render(); scrollTo({ top: 0, behavior: 'smooth' });
 }
 function typedInputs() { return [...document.querySelectorAll('#main textarea[id],#main input[id]')].filter(e => !e.getAttribute('oninput') && !['checkbox', 'radio', 'file', 'password', 'hidden', 'number'].includes(e.type) && e.value.trim() && e.value !== e.defaultValue) }
 function keep() { return typedInputs().map(e => [e.id, e.value]) }
-function restore(k) { k.forEach(([id, v]) => { const e = document.getElementById(id); if (e && !e.value) e.value = v }) }
-const clr = (...ids) => ids.forEach(i => { const e = document.getElementById(i); if (e) e.value = '' });
+function restore(k) { k.forEach(([id, v]) => { const e = document.getElementById(id); if (e && !e.value) e.value = v }); Object.keys(STASH).forEach(id => { const e = document.getElementById(id); if (e && !e.value && STASH[id]) e.value = STASH[id] }) }
+const clr = (...ids) => ids.forEach(i => { const e = document.getElementById(i); if (e) e.value = ''; delete STASH[i] });
 function done(i) {
  const w = W || blankWork();
  return [true, len(w.summary) > 0, len(w.ai.text) > 0 || w.ai.items.length > 0, w.ai.items.length > 0 && w.ai.items.every(x => x.v),
@@ -288,7 +301,7 @@ function render() {
  $('#main').innerHTML = VIEWS[UI.step]() + navBtns();
  restore(K);
  try { if (typeof SCENE !== 'undefined' && UI.step > 0) SCENE.place(STEPS[UI.step].sc) } catch (e) { }
- ctPaint(); if (UI.step === 4) tPaint();
+ ctPaint(); document.body.classList.toggle('haspres', UI.step === 4 && !!presenter()); if (UI.step === 4) { tPaint(); $('#main').insertAdjacentHTML('beforeend', presHTML()) }
  const on = document.querySelector('.sstep.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 function hero(i, lead, cheer) { const s = STEPS[i]; return `<section class="hero">${i && done(i) ? '<span class="ribbon">✓ 완료한 단계</span>' : ''}<div class="htext"><span class="hstep">${i ? s.g : '시작하기'}</span><h2>${s.t}</h2><p class="lead">${lead}</p>${cheer ? `<p class="cheer">✦ ${cheer}</p>` : ''}</div><div class="hart">${typeof ART !== 'undefined' ? ART.hero(s.art) : ''}</div></section>` }
@@ -408,11 +421,15 @@ function v4() {
    <p class="hint">${TARGET ? `내가 검토하는 동료: <b>${esc(TARGET.name)}</b> · ` : ''}${MYREV ? `나를 검토하는 동료: <b>${esc(MYREV.name)}</b>` : ''}</p>` : '<p class="hint">조 편성이 아직 없습니다. 교수자에게 알려 주세요.</p>'}
   <div class="meetT"><div><div id="mseg" class="mseg"></div><div id="mtime" class="mtime"></div></div>
   <div class="row"><button class="btn p" id="mtbtn" onclick="tToggle()"></button><button class="btn s" onclick="tSkip()">⏭ 다음 순서</button><button class="btn s" onclick="tReset()">↺ 처음부터</button>${order.length > 1 ? `<button class="btn s" onclick="TIMER.who=(TIMER.who+1)%${order.length};tReset();render()">다음 발표자 →</button>` : ''}</div></div>
-  <div class="segs">${SEGS.map(([l, s]) => `<span>${l} <b>${s / 60}분</b></span>`).join('')}</div></div>
+  <div class="segs">${SEGS.map(([l, s]) => `<span>${l} <b>${s / 60}분</b></span>`).join('')}</div>
+  <p class="hint" style="margin-top:8px">발표자 이름을 누르면 화면 아래에 <b>그 학생의 요약문</b>이 떠 있습니다. 읽는 동안 함께 보며 들으세요.</p></div>
+
+  <div class="card"><h3>✓ 구두 피드백 참고: 보고서 초고 검토 항목</h3><p class="hint">지정 동료와 나머지 조원은 이 항목을 보며 말해 주세요. 화면 아래 떠 있는 창의 ‘✓ 검토 항목’으로도 볼 수 있습니다.</p>${checkTable()}</div>
 
   <div class="card"><h3>✍️ 지정 동료에게 줄 검토 글 ${myRev ? `<span class="badge ok">올림 · ${esc(fmt(myRev.updated_at))}</span>` : ''}</h3>
   ${TARGET ? `<p class="hint"><b>${esc(TARGET.name)}</b>의 원문 전체를 읽고 내용 · 구성 · 표현 면에서 검토한 글을 올립니다. 수업 전에 미리 올려도 됩니다. 발표 순서가 오면 이 글을 바탕으로 말해 주세요.</p>
    ${TDRAFT && TDRAFT.length ? `<details class="draftv" ontoggle="if(this.open)loadTD(this)"><summary>📄 ${esc(TARGET.name)}의 원문 열기 (${esc(fmt(TDRAFT[0].created_at))})</summary><div class="dbody">불러오는 중…</div></details>` : '<p class="hint">홈페이지에 올라온 원문이 없습니다. LMS에서 원문을 확인하세요.</p>'}
+   <details class="chkd"><summary>✓ 보고서 초고 검토 항목 보기</summary>${checkTable()}</details>
    ${SAVEHINT('검토 글은')}
    ${myRev ? `<div class="revshow">${revHTML(myRev)}</div><div class="row"><button class="btn" onclick="revEdit()">✏️ 고쳐서 다시 올리기</button><button class="btn" onclick="revDel()">🗑 올린 검토 글 취소</button></div>`
     : `${['content', 'structure', 'expression'].map(k => `<label class="f">${{ content: '내용', structure: '구성', expression: '표현' }[k]} 면</label><textarea class="t" id="rv_${k}" rows="4" placeholder="${{ content: '주장과 근거가 충분한가, 빠진 논증은 없는가', structure: '흐름과 단락 배열이 자연스러운가', expression: '모호하거나 주관적인 표현, 문장 호응' }[k]}">${esc((UI.revDraft || {})[k] || '')}</textarea>`).join('')}
@@ -612,6 +629,18 @@ async function classAdd() {
  const name = ($('#ncName').value || '').trim(), code = ($('#ncCode').value || '').trim().toUpperCase();
  if (!name || code.length < 4) return toast('분반 이름과 4자 이상의 코드를 넣으세요.');
  try { await API.addClass(code, name); clr('ncName', 'ncCode'); CLASSES = await API.classes(); if (!UI.tclass) UI.tclass = code; render(); toast('분반을 만들었습니다.') } catch (e) { toast('만들지 못했습니다: ' + e.message) }
+}
+
+document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('button,.btn'); const a = document.activeElement; if (b && a && /TEXTAREA|INPUT/.test(a.tagName) && a.type !== 'file') a.blur() }, true);
+
+async function loadGSum(re) { const L = await API.groupSummaries(); GSUM = L || []; UI.gsumMissing = L === null; if (UI.step === 4) { render(); if (re) toast('발표자 요약문을 새로 불러왔습니다.') } }
+function presenter() { const order = GROUP.filter(g => !g.absent); return order[TIMER.who] || null }
+function presHTML() {
+ const pr = presenter(); if (!pr) return '';
+ const mine = pr.student === ME.id, g = mine ? { summary: W.summary, ai: W.ai } : GSUM.find(x => x.student === pr.student) || {};
+ const items = ((g.ai || {}).items || []);
+ return `<div class="pres ${UI.presMin ? 'min' : ''}" id="pres"><div class="presH"><b>📖 지금 발표: ${esc(pr.name)}${mine ? ' (나)' : ''}</b><span><button class="btn s" onclick="loadGSum(1)">↻</button><button class="btn s" onclick="UI.presTab=UI.presTab==='chk'?'sum':'chk';render()">${UI.presTab === 'chk' ? '📖 요약문' : '✓ 검토 항목'}</button><button class="btn s" onclick="UI.presMin=!UI.presMin;render()">${UI.presMin ? '▲ 펼치기' : '▼ 접기'}</button></span></div>
+ <div class="presB">${UI.presTab === 'chk' ? `<p class="hint">구두 피드백할 때 참고하세요.</p>${checkTable()}` : len(g.summary) ? `<div class="presS">${br(g.summary)}</div>${items.length ? `<div class="presA"><b>AI 피드백과 수용 여부</b>${items.map(x => `<div>· ${esc(x.t)} <span class="badge">${esc(x.v || '미정')}</span>${len(x.why) ? ` <span class="hint">${esc(x.why)}</span>` : ''}</div>`).join('')}</div>` : ''}` : `<p class="hint">${UI.gsumMissing ? '요약문을 불러올 수 없습니다. 교수자가 설정(SQL)을 다시 실행해야 합니다.' : esc(pr.name) + '이(가) 아직 요약문을 올리지 않았습니다. 올린 뒤 ↻를 누르세요.'}</p>`}</div></div>`;
 }
 
 boot();

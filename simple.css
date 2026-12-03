@@ -81,3 +81,16 @@ button.mini{border:1px solid var(--line);background:#fff;border-radius:999px;fon
 .rgrp{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}.rgrp>b{min-width:36px;color:var(--h-dark)}
 .rname{background:var(--soft);border-radius:999px;padding:3px 10px;font-weight:700}.rname.abs{opacity:.5;text-decoration:line-through}.rname.nolink{background:#fff6e6;color:#8a5a00}
 .dqrow{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0}.dqrow>div{flex:1}
+/* 검토 항목 표 */
+.tb.chk td{vertical-align:top;line-height:1.7}.tb.chk td:first-child{white-space:nowrap;color:var(--h-dark)}.tb.chk th{background:var(--h-dark);color:#fff}
+details.chkd{margin:8px 0;border:1px dashed var(--h-blue);border-radius:10px;padding:8px 12px;background:#f5fbfe}details.chkd summary{cursor:pointer;font-weight:700;color:var(--h-dark)}
+/* 조 모임: 화면 아래에 떠 있는 발표자 요약문 */
+.pres{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;width:min(960px,calc(100vw - 20px));z-index:50;background:#fff;border:2px solid var(--h-dark);border-radius:16px;box-shadow:0 10px 40px rgba(30,27,75,.28);overflow:hidden}
+.presH{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--h-dark);color:#fff;padding:8px 12px}.presH b{font-size:15px}.presH span{display:flex;gap:4px;flex-wrap:wrap}
+.presH .btn{background:#fff;color:var(--h-dark);border-color:#fff;padding:3px 9px}
+.presB{max-height:38vh;overflow:auto;padding:12px 16px}.pres.min .presB{display:none}
+.presS{font-size:17px;line-height:1.9;white-space:normal}
+.presA{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:14.5px}.presA>b{display:block;color:var(--h-dark);margin-bottom:4px}
+body.haspres main{padding-bottom:46vh}
+body.haspres #ctpill{bottom:auto;top:calc(130px + env(safe-area-inset-top))}
+@media(max-width:640px){.presS{font-size:15.5px}.presB{max-height:42vh}.presH b{font-size:14px}.tb.chk{font-size:13.5px}}

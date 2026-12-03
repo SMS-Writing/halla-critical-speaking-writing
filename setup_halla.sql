@@ -130,6 +130,18 @@ end $$;
 grant execute on function public.link_roster() to authenticated;
 grant execute on function public.my_group() to authenticated;
 grant execute on function public.my_review_target() to authenticated;
+-- 조 모임: 우리 조 학생들의 요약문과 AI 판단만 볼 수 있음 (발표자 요약문을 화면에 띄우는 데 씀)
+create or replace function public.s2_group_summaries() returns table(student uuid, summary text, ai jsonb)
+language sql stable security definer set search_path = public as $$
+  select w.owner, w.summary, w.ai
+    from public.roster r1
+    join public.roster r2 on r2.class_code = r1.class_code and r2.grp = r1.grp and r2.student is not null
+    join public.s2_work w on w.owner = r2.student
+   where r1.student = auth.uid();
+$$;
+revoke all on function public.s2_group_summaries() from public, anon;
+grant execute on function public.s2_group_summaries() to authenticated;
+
 notify pgrst, 'reload schema';
 create table if not exists public.drafts(
   id uuid primary key default gen_random_uuid(),
@@ -137,7 +149,7 @@ create table if not exists public.drafts(
   owner_name text not null,
   student uuid references public.profiles(id) on delete set null,
   title text not null default '',
-  body text not null check (length(body) <= 200000),
+  body text not null,
   chars int not null default 0,
   file_name text not null default '',
   uploaded_by uuid not null references public.profiles(id) on delete cascade,
@@ -153,6 +165,18 @@ create policy df_ins on public.drafts for insert to authenticated
   with check (uploaded_by = auth.uid() and (public.is_teacher() or (student = auth.uid() and class_code = public.my_class())));
 drop policy if exists df_del on public.drafts;
 create policy df_del on public.drafts for delete to authenticated using (public.is_teacher() or uploaded_by = auth.uid());
+-- 조 모임: 우리 조 학생들의 요약문과 AI 판단만 볼 수 있음 (발표자 요약문을 화면에 띄우는 데 씀)
+create or replace function public.s2_group_summaries() returns table(student uuid, summary text, ai jsonb)
+language sql stable security definer set search_path = public as $$
+  select w.owner, w.summary, w.ai
+    from public.roster r1
+    join public.roster r2 on r2.class_code = r1.class_code and r2.grp = r1.grp and r2.student is not null
+    join public.s2_work w on w.owner = r2.student
+   where r1.student = auth.uid();
+$$;
+revoke all on function public.s2_group_summaries() from public, anon;
+grant execute on function public.s2_group_summaries() to authenticated;
+
 notify pgrst, 'reload schema';
 create table if not exists public.s2_work(
   owner uuid primary key references public.profiles(id) on delete cascade,
@@ -236,5 +260,17 @@ drop policy if exists s2m_sel on public.s2_timer;
 create policy s2m_sel on public.s2_timer for select to authenticated using (class_code = public.my_class() or public.is_teacher());
 drop policy if exists s2m_all on public.s2_timer;
 create policy s2m_all on public.s2_timer for all to authenticated using (public.is_teacher()) with check (public.is_teacher());
+
+-- 조 모임: 우리 조 학생들의 요약문과 AI 판단만 볼 수 있음 (발표자 요약문을 화면에 띄우는 데 씀)
+create or replace function public.s2_group_summaries() returns table(student uuid, summary text, ai jsonb)
+language sql stable security definer set search_path = public as $$
+  select w.owner, w.summary, w.ai
+    from public.roster r1
+    join public.roster r2 on r2.class_code = r1.class_code and r2.grp = r1.grp and r2.student is not null
+    join public.s2_work w on w.owner = r2.student
+   where r1.student = auth.uid();
+$$;
+revoke all on function public.s2_group_summaries() from public, anon;
+grant execute on function public.s2_group_summaries() to authenticated;
 
 notify pgrst, 'reload schema';
