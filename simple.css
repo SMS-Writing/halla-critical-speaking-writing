@@ -1,0 +1,78 @@
+/* 간결판 — 색상: 한라대학교 상징 색(HALLA Dark Blue · Blue · Light Blue · Gray · Silver · Gold) 참고
+   Copyright © 2026 선민서 */
+:root{
+ --h-dark:#2e2a6b;   /* HALLA Dark Blue · Pantone 2756 C */
+ --h-blue:#00a9e0;   /* HALLA Blue · Pantone 299 C */
+ --h-light:#b5e2f7;  /* HALLA Light Blue · Pantone 291 C */
+ --h-gray:#7a7a7c;   /* HALLA Gray · Pantone 424 C */
+ --h-silver:#bdbec0; /* HALLA Silver · Pantone 877 C */
+ --h-gold:#cdb06a;   /* HALLA Gold · Pantone 872 C */
+ --bg:#f4f6fa;--card:#fff;--ink:#1f1c4d;--sub:#5f6072;--line:#d9dce8;--soft:#eef1f8;
+ --accent:var(--h-dark);--ac2:var(--h-blue);--accent-soft:#e4f4fc;
+ --gold:#a8883a;--gold-soft:#f6eed6;--info:#0083b0;--info-soft:#e4f4fc;
+}
+header{border-top:4px solid var(--h-dark);box-shadow:inset 0 -3px 0 var(--h-light)}
+header .brand .logo{background:linear-gradient(135deg,var(--h-dark),var(--h-blue))}
+header .brand i.prog{color:var(--h-gray)}
+.btn.p{background:var(--h-dark);border-color:var(--h-dark)}.btn.p:hover{background:#3b3684}
+.hero{background:linear-gradient(120deg,var(--h-dark) 0%,#3a3a86 55%,var(--h-blue) 140%)}
+.hero .hstep{background:rgba(181,226,247,.22);color:#e4f4fc}
+.hero .cheer{color:var(--h-light)}
+.badge.ok{background:#e4f4fc;color:#006f96}.badge.wip{background:var(--gold-soft);color:#7d6424}
+.notice.i{background:#e4f4fc;border-color:var(--h-light)}
+#ctpill{background:var(--h-dark)}#ctpill.low{background:#c2410c}
+footer{border-top:3px solid var(--h-light)}
+
+/* 단계 줄 */
+#flow{position:sticky;top:62px;z-index:20;background:#fff;border-bottom:1px solid var(--line)}
+.sflow{display:flex;gap:5px;align-items:stretch;overflow-x:auto;padding:8px 14px;max-width:1180px;margin:0 auto;scrollbar-width:thin}
+.sgrp{align-self:center;font-size:11px;font-weight:800;color:#fff;background:var(--h-gray);border-radius:999px;padding:2px 8px;white-space:nowrap;margin-left:6px}
+.sgrp:first-child{margin-left:0}
+.sstep{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:5px 9px;white-space:nowrap;text-align:left}
+.sstep i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--h-dark);font-weight:800;font-size:13px;flex:none}
+.sstep b{display:block;font-size:14px;color:var(--ink)}.sstep small{display:block;font-size:11.5px;color:var(--sub)}
+.sstep.on{border-color:var(--h-dark);background:var(--h-dark)}.sstep.on b,.sstep.on small{color:#fff}.sstep.on i{background:var(--h-blue);color:#fff}
+.sstep.done i{background:var(--h-light);color:var(--h-dark)}
+main{max-width:980px;margin:0 auto;padding:18px 16px 90px}
+.layout{display:block}
+.snav{justify-content:space-between;margin:22px 0 8px}
+ol.big li{margin:6px 0;line-height:1.7}
+.tb.tt td:first-child{white-space:nowrap;font-weight:700;color:var(--h-dark)}
+.sumbox{white-space:normal;background:#f8fafd;border:1px solid var(--line);border-left:4px solid var(--h-blue);border-radius:10px;padding:14px 16px;max-height:420px;overflow:auto;line-height:1.8}
+.aiitem,.note{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;background:#fbfcfe}
+.aiitem>b{width:24px;height:24px;border-radius:50%;background:var(--h-dark);color:#fff;display:grid;place-items:center;font-size:13px;flex:none}
+.aiitem>span,.note .nt{flex:1}
+.note .who{font-size:12.5px;font-weight:800;color:#fff;background:var(--h-blue);border-radius:999px;padding:2px 9px;white-space:nowrap}
+.dec .dq{background:#f8fafd;border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.dec .dq>b:first-child{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--h-dark);color:#fff;font-size:13px;margin-right:6px}
+.vbtns{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.order{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 8px}
+.ochip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-weight:700}
+.ochip.on{background:var(--h-dark);color:#fff;border-color:var(--h-dark)}.ochip.me{box-shadow:0 0 0 2px var(--h-blue)}
+.oarr{color:var(--h-gray)}
+.meetT{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:var(--h-dark);color:#fff;border-radius:14px;padding:14px 16px;margin-top:10px}
+.mseg{font-size:14px;color:var(--h-light);font-weight:700}.mtime{font:900 44px/1.1 Pretendard,sans-serif;font-variant-numeric:tabular-nums}.mtime.low{color:#ffb38a}
+.meetT .btn{background:#fff;color:var(--h-dark);border-color:#fff}.meetT .btn.p{background:var(--h-blue);border-color:var(--h-blue);color:#fff}
+.segs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.segs span{background:var(--soft);border-radius:8px;padding:3px 9px;font-size:13px}
+.revshow{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fbfcfe;margin:6px 0}
+.rvk{margin:4px 0 8px}.rvk b{display:inline-block;font-size:12.5px;background:var(--h-light);color:var(--h-dark);border-radius:6px;padding:1px 8px;margin-bottom:3px}
+details.draftv{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#fff}details.draftv summary{cursor:pointer;font-weight:700;color:var(--h-dark)}
+.dbody{max-height:420px;overflow:auto;line-height:1.8;margin-top:8px}
+.ctbig{background:var(--h-dark)}.cbl{font-size:26px;font-weight:800;color:var(--h-light)}.cbt{font:900 clamp(64px,14vw,160px)/1 Pretendard,sans-serif;font-variant-numeric:tabular-nums}
+.ctbig .btn{background:#fff;color:var(--h-dark)}
+.ctbig:fullscreen{display:flex;flex-direction:column;justify-content:center}.ctbig:fullscreen .cbt{font-size:28vw}
+.ctgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.tb.dash td,.tb.dash th{text-align:center;white-space:nowrap}.tb.dash td:nth-child(2){text-align:left}
+.tb.dash .ok{color:#007ba5;font-weight:900}.tb.dash .no{color:#c3c6d2}.tb.dash tr.abs td{opacity:.5}
+.stats .stat b{color:var(--h-dark)}
+hr{border:none;border-top:1px dashed var(--line);margin:14px 0}
+@media(max-width:640px){#flow{top:56px}.sstep small{display:none}.mtime{font-size:36px}}
+
+/* 직접 그린 그림(SVG)의 색도 한라 색으로 */
+.hart [fill="#1f4e9c"],.scene [fill="#1f4e9c"]{fill:var(--h-dark)}.hart [stroke="#1f4e9c"],.scene [stroke="#1f4e9c"]{stroke:var(--h-dark)}
+.hart [fill="#2f7fbf"],.hart [fill="#2b59c3"],.hart [fill="#23808f"],.scene [fill="#2f7fbf"],.scene [fill="#23808f"]{fill:var(--h-blue)}
+.hart [stroke="#2f7fbf"],.hart [stroke="#2b59c3"],.scene [stroke="#2f7fbf"],.scene [stroke="#23808f"]{stroke:var(--h-blue)}
+.hart [fill="#d9a441"],.hart [fill="#f5c451"],.scene [fill="#d9a441"]{fill:var(--h-gold)}.scene [stroke="#d9a441"]{stroke:var(--h-gold)}
+.hart [fill="#9fb8dc"],.hart [fill="#cfdcef"],.hart [fill="#9fb4cf"]{fill:var(--h-light)}
+.scene [fill="#e2ecf8"],.hart [fill="#e2ecf8"],.hart [fill="#eaf2fb"]{fill:#e4f4fc}.scene [stroke="#e2ecf8"]{stroke:#d6eefa}
+.scene{background:linear-gradient(135deg,#fff,#e4f4fc)}

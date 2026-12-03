@@ -1,0 +1,510 @@
+/* AI 비판적 문해력 및 의사소통 역량 강화 프로그램 · 요약문으로 시작하는 AI·동료 피드백 글쓰기 (간결판)
+   Copyright © 2026 선민서 · 고려대학교 학부대학 글쓰기 수업용 개인 제작 자료 (학부대학 공식 자료 아님) · 무단 전재·배포 금지 */
+'use strict';
+const CFG = window.AIDT_CONFIG || {};
+const LIVE = !!(CFG.supabaseUrl && CFG.supabaseAnonKey && /^https:\/\//.test(CFG.supabaseUrl)) && !/[?&]demo\b/.test(location.search);
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const len = s => String(s || '').trim().length;
+const br = s => esc(s).replace(/\n/g, '<br>');
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const fmt = t => { if (!t) return ''; const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) };
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3200) }
+const debouncers = {};
+function later(k, f, ms) { clearTimeout(debouncers[k]); debouncers[k] = setTimeout(f, ms) }
+function loadJS(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('불러오기 실패: ' + src)); document.head.appendChild(s) }) }
+
+/* ================= 단계 · 시간표 ================= */
+const STEPS = [
+ { t: '시작하기', s: '흐름 · 시간 · 준비물', art: 0, sc: 0 },
+ { t: '요약문 올리기', s: '수업 시작 · 3분', g: '1단계 · 혼자', art: 1, sc: 0 },
+ { t: 'AI에게 검토받기', s: '8분', g: '1단계 · 혼자', art: 5, sc: 5 },
+ { t: '수용 여부 정하기', s: '6분', g: '1단계 · 혼자', art: 6, sc: 6 },
+ { t: '조 모임', s: '1인 7분 · 말하고 듣고 기록', g: '2단계 · 조별', art: 12, sc: 7 },
+ { t: '받은 피드백 정리', s: '집에서 · 수용 여부 · 도움 평가', g: '집에서', art: 9, sc: 9 },
+ { t: '수정 계획', s: '집에서 · 제출', g: '집에서', art: 10, sc: 10 },
+];
+const PLAN60 = [ // 수업 타이머 프리셋 (합계 60분)
+ ['접속·안내', 3], ['요약문 올리기', 3], ['AI에게 검토받기', 8], ['수용 여부 정하기', 6], ['조별로 모이기', 1], ['조 모임', 35], ['정리·집에서 할 일', 4]];
+const SEGS = [['🎤 발표: 요약문 · AI 피드백 · 수용 여부', 120], ['📝 지정 동료: 준비한 검토 글로 피드백', 180], ['💬 나머지 조원: 떠오른 생각', 120]];
+const VERD = ['수용', '부분 수용', '보류'];
+const HELP = [[5, '아주 도움이 됨'], [4, '도움이 됨'], [3, '보통'], [2, '조금'], [1, '거의 안 됨']];
+
+/* ================= 상태 ================= */
+let db = null, ME = null, W = null, GROUP = [], TARGET = null, MYREV = null, TDRAFT = null, REVS = { given: null, recv: [] }, RATES = [], PLAN = null, CLASSES = [], TD = null;
+const UI = { step: 0, tpage: 'dash', tclass: null, view: null, sOpen: true };
+const blankWork = () => ({ summary: '', summary_name: '', summary_at: null, ai: { text: '', items: [] }, notes: [], peer: {}, plan: { what: '', how: '', when: '', done: false, at: null }, status: '진행 중' });
+
+/* ================= 체험 모드 저장소 ================= */
+const DKEY = 'lw-simple-demo-v1';
+function demoSeed() {
+ const P = [['t1', '선민서(교수자)', 'teacher'], ['u1', '이서연', 'student'], ['u2', '김하늘', 'student'], ['u3', '박지호', 'student'], ['u4', '최유나', 'student'], ['u5', '정민재', 'student']];
+ return {
+  me: 'u1', classes: [{ code: 'WRITING-A', name: '글쓰기 A분반' }],
+  profiles: P.map(([id, name, role]) => ({ id, name, role, class_code: 'WRITING-A' })),
+  roster: [1, 2, 3, 4, 5].map(i => ({ class_code: 'WRITING-A', grp: 1, ord: i, name: P[i][1], student: 'u' + i, absent: false })),
+  drafts: [1, 2, 3, 4, 5].map(i => ({ id: 'd' + i, class_code: 'WRITING-A', student: 'u' + i, owner_name: P[i][1], title: P[i][1] + ' 초고', body: `${P[i][1]}의 초고 1단락입니다. 생성형 AI 활용 지침은 과목의 목표에 따라 달라야 한다.\n\n2단락입니다. 글쓰기 수업에서는 생각을 기르는 과정이 목표이므로 AI가 문장을 대신 쓰면 학습이 일어나지 않는다.\n\n3단락입니다. 반면 코딩 수업에서는 AI가 오류를 찾아 주는 것이 학습을 돕는다.`, created_at: new Date().toISOString() })),
+  work: [], reviews: [], ratings: [], timer: [],
+ };
+}
+const DEMO = {
+ d: null,
+ load() { try { this.d = JSON.parse(localStorage.getItem(DKEY)) } catch (e) { } if (!this.d || !this.d.profiles) this.d = demoSeed(); return this.d },
+ save() { try { localStorage.setItem(DKEY, JSON.stringify(this.d)) } catch (e) { } },
+ reset() { this.d = demoSeed(); this.save() },
+};
+
+/* ================= 데이터 함수 (서버 / 체험) ================= */
+const API = {
+ async me() {
+  if (!LIVE) { const d = DEMO.load(); return d.profiles.find(p => p.id === d.me) }
+  const { data: { session } } = await db.auth.getSession(); if (!session) return null;
+  const r = await db.from('profiles').select('*').eq('id', session.user.id).maybeSingle(); return r.data;
+ },
+ async work(owner) {
+  if (!LIVE) { const w = DEMO.d.work.find(x => x.owner === owner); return w ? JSON.parse(JSON.stringify(w)) : null }
+  const r = await db.from('s2_work').select('*').eq('owner', owner).maybeSingle(); if (r.error) throw r.error; return r.data;
+ },
+ async patch(cols) { // 내 기록 중 바뀐 칸만 저장
+  const row = Object.assign({ owner: ME.id, class_code: ME.class_code, updated_at: new Date().toISOString() }, cols);
+  if (!LIVE) { const L = DEMO.d.work; const i = L.findIndex(x => x.owner === ME.id); if (i < 0) L.push(Object.assign(blankWork(), row)); else Object.assign(L[i], row); DEMO.save(); return }
+  const r = await db.from('s2_work').upsert(row, { onConflict: 'owner' }); if (r.error) throw r.error;
+ },
+ async group() {
+  if (!LIVE) { const me = DEMO.d.roster.find(r => r.student === ME.id); return me ? DEMO.d.roster.filter(r => r.class_code === me.class_code && r.grp === me.grp).sort((a, b) => a.ord - b.ord) : [] }
+  try { await db.rpc('link_roster') } catch (e) { }
+  const r = await db.rpc('my_group'); return r.error ? [] : (r.data || []);
+ },
+ async draftsFor(stu, name) {
+  if (!LIVE) return DEMO.d.drafts.filter(d => d.student === stu).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  let r = await db.from('drafts').select('id,title,file_name,owner_name,student,chars,created_at').eq('class_code', ME.class_code).order('created_at', { ascending: false });
+  if (r.error) return null; return (r.data || []).filter(d => d.student === stu || (name && String(d.owner_name || '').replace(/\s/g, '') === name.replace(/\s/g, '')));
+ },
+ async draftBody(id) {
+  if (!LIVE) return (DEMO.d.drafts.find(d => d.id === id) || {}).body || '';
+  const r = await db.from('drafts').select('body').eq('id', id).single(); return r.error ? '(불러오지 못했습니다)' : r.data.body;
+ },
+ async reviews() { // 내가 쓴 검토, 내가 받은 검토
+  if (!LIVE) return { given: DEMO.d.reviews.filter(r => r.reviewer === ME.id), recv: DEMO.d.reviews.filter(r => r.author === ME.id) };
+  const [g, v] = await Promise.all([db.from('s2_review').select('*').eq('reviewer', ME.id), db.from('s2_review').select('*').eq('author', ME.id)]);
+  if (g.error) throw g.error; return { given: g.data || [], recv: v.data || [] };
+ },
+ async saveReview(author, cols) {
+  const row = Object.assign({ reviewer: ME.id, author, class_code: ME.class_code, updated_at: new Date().toISOString() }, cols);
+  if (!LIVE) { const L = DEMO.d.reviews; const i = L.findIndex(x => x.reviewer === ME.id && x.author === author); if (i < 0) L.push(row); else Object.assign(L[i], row); DEMO.save(); return }
+  const r = await db.from('s2_review').upsert(row, { onConflict: 'reviewer,author' }); if (r.error) throw r.error;
+ },
+ async delReview(author) {
+  if (!LIVE) { DEMO.d.reviews = DEMO.d.reviews.filter(x => !(x.reviewer === ME.id && x.author === author)); DEMO.save(); return }
+  const r = await db.from('s2_review').delete().eq('reviewer', ME.id).eq('author', author); if (r.error) throw r.error;
+ },
+ async myRatings() {
+  if (!LIVE) return DEMO.d.ratings.filter(r => r.rater === ME.id);
+  const r = await db.from('s2_rating').select('*').eq('rater', ME.id); return r.error ? [] : r.data;
+ },
+ async rate(giver, kind, score, note) {
+  const row = { rater: ME.id, giver, kind, score, note: note || '', class_code: ME.class_code, updated_at: new Date().toISOString() };
+  if (!LIVE) { const L = DEMO.d.ratings; const i = L.findIndex(x => x.rater === ME.id && x.giver === giver && x.kind === kind); if (i < 0) L.push(row); else Object.assign(L[i], row); DEMO.save(); return }
+  const r = await db.from('s2_rating').upsert(row, { onConflict: 'rater,giver,kind' }); if (r.error) throw r.error;
+ },
+ async unrate(giver, kind) {
+  if (!LIVE) { DEMO.d.ratings = DEMO.d.ratings.filter(x => !(x.rater === ME.id && x.giver === giver && x.kind === kind)); DEMO.save(); return }
+  await db.from('s2_rating').delete().eq('rater', ME.id).eq('giver', giver).eq('kind', kind);
+ },
+ async timer(code) {
+  if (!LIVE) return DEMO.d.timer.find(t => t.class_code === code) || null;
+  const r = await db.from('s2_timer').select('*').eq('class_code', code).maybeSingle(); return r.error ? null : r.data;
+ },
+ async setTimer(code, cols) {
+  const row = Object.assign({ class_code: code, updated_at: new Date().toISOString() }, cols);
+  if (!LIVE) { const L = DEMO.d.timer; const i = L.findIndex(x => x.class_code === code); if (i < 0) L.push(row); else Object.assign(L[i], row); DEMO.save(); return }
+  const r = await db.from('s2_timer').upsert(row, { onConflict: 'class_code' }); if (r.error) throw r.error;
+ },
+ async teacherAll(code) {
+  if (!LIVE) { const d = DEMO.d; return { profiles: d.profiles.filter(p => p.class_code === code && p.role === 'student'), roster: d.roster.filter(r => r.class_code === code), work: d.work.filter(w => w.class_code === code), reviews: d.reviews.filter(r => r.class_code === code), ratings: d.ratings.filter(r => r.class_code === code) } }
+  const [p, ro, w, rv, rt] = await Promise.all([
+   db.from('profiles').select('id,name,role,class_code').eq('class_code', code).eq('role', 'student'),
+   db.from('roster').select('*').eq('class_code', code).order('grp').order('ord'),
+   db.from('s2_work').select('*').eq('class_code', code),
+   db.from('s2_review').select('*').eq('class_code', code),
+   db.from('s2_rating').select('*').eq('class_code', code)]);
+  const miss = [w, rv, rt].find(x => x.error); if (miss) throw miss.error;
+  return { profiles: p.data || [], roster: ro.data || [], work: w.data || [], reviews: rv.data || [], ratings: rt.data || [] };
+ },
+ async classes() {
+  if (!LIVE) return DEMO.d.classes;
+  const r = await db.from('classes').select('code,name').order('code'); return r.data || [];
+ },
+};
+
+/* ================= 저장 (칸별 · 실패 시 다시 시도 · 기기에 임시 보관) ================= */
+const DIRTY = new Set(); let FAIL = 0;
+const BK = () => 'lw-simple-bk-' + (ME && ME.id);
+function save(...cols) {
+ cols.forEach(c => DIRTY.add(c));
+ try { localStorage.setItem(BK(), JSON.stringify({ t: Date.now(), w: W, cols: [...DIRTY] })) } catch (e) { }
+ later('save', flush, 700);
+}
+async function flush() {
+ if (!DIRTY.size || !W) return;
+ const cols = [...DIRTY]; DIRTY.clear(); const row = {}; cols.forEach(c => row[c] = W[c]);
+ try {
+  await API.patch(row); FAIL = 0; warn(); flashSaved();
+  if (!DIRTY.size) try { localStorage.removeItem(BK()) } catch (e) { }
+ } catch (e) { cols.forEach(c => DIRTY.add(c)); FAIL++; warn(e); later('save', flush, Math.min(30000, 3000 * FAIL)) }
+}
+function warn(e) {
+ let el = $('#savewarn'); if (!FAIL) { if (el) el.remove(); return }
+ if (!el) { el = document.createElement('div'); el.id = 'savewarn'; document.body.appendChild(el) }
+ const sql = e && /s2_|relation|schema/i.test(e.message || '');
+ el.innerHTML = sql ? '⚠ <b>아직 저장할 수 없습니다.</b> 교수자가 설정(SQL)을 마쳐야 합니다. 쓴 내용은 이 기기에 임시로 보관됩니다.' : '⚠ <b>아직 저장되지 않았습니다.</b> 인터넷 연결을 확인하세요. 자동으로 다시 시도합니다. <button class="btn s" onclick="flush()">지금 다시 저장</button>';
+}
+function flashSaved() { const s = $('#saved'); if (!s) return; s.textContent = '저장됨 ✓'; clearTimeout(s._h); s._h = setTimeout(() => s.textContent = '', 1500) }
+window.addEventListener('beforeunload', e => { if (DIRTY.size) { flush(); e.preventDefault(); e.returnValue = '' } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && DIRTY.size) flush() });
+window.addEventListener('online', () => { if (DIRTY.size) flush() });
+function offerBackup() {
+ try {
+  const b = JSON.parse(localStorage.getItem(BK()) || 'null'); if (!b || !b.w || !b.cols || !b.cols.length) return;
+  const changed = b.cols.filter(c => JSON.stringify(b.w[c]) !== JSON.stringify(W[c])); if (!changed.length) { localStorage.removeItem(BK()); return }
+  if (confirm(`저장되지 않은 채 닫힌 작성 내용이 이 기기에 남아 있습니다 (${new Date(b.t).toLocaleString('ko-KR')}).\n되살릴까요?`)) { changed.forEach(c => W[c] = b.w[c]); save(...changed); toast('되살렸습니다.') } else localStorage.removeItem(BK());
+ } catch (e) { }
+}
+const SAVEHINT = w => `<div class="notice savehint">💾 <b>다른 파일에 먼저 써서 저장하세요.</b> 인터넷이 끊기거나 실수로 지워지면 되살릴 수 없습니다. ${w || '긴 글은'} 메모장·한글·워드 같은 <b>내 파일에 먼저 쓰고 저장한 뒤, 복사해서 붙여 넣으세요.</b></div>`;
+
+/* ================= 시작 ================= */
+async function boot() {
+ try {
+  if (LIVE) { await loadJS('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'); db = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) }
+  ME = await API.me();
+  if (!ME) return showLogin();
+  await afterLogin();
+ } catch (e) { $('#main').innerHTML = `<div class="notice w">불러오지 못했습니다: ${esc(e.message)}</div>` }
+}
+function showLogin(err) {
+ $('#who').innerHTML = ''; $('#flow').innerHTML = '';
+ $('#main').innerHTML = `<div class="authwrap"><p class="progtag">AI 비판적 문해력 및 의사소통 역량 강화 프로그램</p><h2 style="text-align:center;margin:4px 0">요약문으로 시작하는 AI·동료 피드백 글쓰기</h2>
+ <p class="hint" style="text-align:center">본편 디지털 교과서와 <b>같은 계정</b>(이메일·비밀번호)으로 로그인합니다.</p>
+ <div class="card"><label class="f">이메일</label><input class="t" id="em" type="email" autocomplete="username"><label class="f">비밀번호</label><input class="t" id="pw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+ ${err ? `<div class="notice w" style="margin-top:8px">${esc(err)}</div>` : ''}
+ <div class="row" style="margin-top:12px"><button class="btn p" onclick="doLogin()">로그인</button></div>
+ <p class="hint" style="margin-top:10px">계정이 없거나 비밀번호를 잊었으면 <a href="https://sms-writing.github.io/Logic-Writing/">본편 홈페이지</a>에서 가입하거나 교수자에게 초기화를 요청하세요.</p></div></div>`;
+}
+async function doLogin() {
+ const { error } = await db.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
+ if (error) return showLogin('로그인하지 못했습니다. 이메일과 비밀번호를 확인하세요.');
+ ME = await API.me(); if (!ME) return showLogin('계정 정보를 찾지 못했습니다. 본편 홈페이지에서 먼저 가입하세요.'); await afterLogin();
+}
+async function logout() { await flush(); if (LIVE) await db.auth.signOut(); location.reload() }
+async function afterLogin() {
+ drawWho();
+ if (ME.role === 'teacher') { CLASSES = await API.classes(); UI.tclass = UI.tclass || (CLASSES[0] && CLASSES[0].code); await loadTeacher(); return render() }
+ let row = null, err = null; try { row = await API.work(ME.id) } catch (e) { err = e }
+ W = Object.assign(blankWork(), row || {});
+ if (err) { FAIL = 1; warn(err) }
+ offerBackup();
+ try { UI.step = +(localStorage.getItem('lw-simple-step-' + ME.id) || 0) } catch (e) { }
+ await loadPeers(); await loadTimer(); render();
+ setInterval(loadTimer, 20000); setInterval(ctPaint, 1000);
+}
+function drawWho() {
+ $('#who').innerHTML = `${!LIVE ? `<span class="demo">체험</span><select onchange="demoSwitch(this.value)">${DEMO.d.profiles.map(p => `<option value="${p.id}" ${p.id === ME.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select><button class="btn s" onclick="DEMO.reset();location.reload()">처음부터</button>` : `<span class="chip">${esc(ME.name)}${ME.role === 'teacher' ? ' · 교수자' : ''}</span><button class="btn s" onclick="logout()">로그아웃</button>`}<span id="saved"></span>`;
+}
+async function demoSwitch(id) { await flush(); DEMO.d.me = id; DEMO.save(); location.reload() }
+async function loadPeers() {
+ GROUP = await API.group();
+ const L = GROUP.filter(g => g.student && !g.absent), i = L.findIndex(g => g.student === ME.id);
+ TARGET = i >= 0 && L.length > 1 ? L[(i + 1) % L.length] : null; MYREV = i >= 0 && L.length > 1 ? L[(i - 1 + L.length) % L.length] : null;
+ try { REVS = await API.reviews(); REVS.missing = false } catch (e) { REVS = { given: [], recv: [], missing: true } }
+ RATES = await API.myRatings();
+ TDRAFT = TARGET ? await API.draftsFor(TARGET.student, TARGET.name) : null;
+}
+const nameOf = id => { const g = GROUP.find(x => x.student === id); if (g) return g.name; if (TD) { const p = TD.profiles.find(x => x.id === id); if (p) return p.name } return '동료' };
+
+/* ================= 화면 그리기 ================= */
+function go(i) {
+ const un = typedInputs(); if (un.length && !confirm('아직 ‘추가 · 올리기’를 누르지 않은 글이 있습니다. 이동하면 지워집니다.\n그래도 이동할까요?')) return;
+ UI.step = i; try { localStorage.setItem('lw-simple-step-' + ME.id, i) } catch (e) { } closeModal(); render(); scrollTo({ top: 0, behavior: 'smooth' });
+}
+function typedInputs() { return [...document.querySelectorAll('#main textarea[id],#main input[id]')].filter(e => !e.getAttribute('oninput') && !['checkbox', 'radio', 'file', 'password', 'hidden', 'number'].includes(e.type) && e.value.trim() && e.value !== e.defaultValue) }
+function keep() { return typedInputs().map(e => [e.id, e.value]) }
+function restore(k) { k.forEach(([id, v]) => { const e = document.getElementById(id); if (e && !e.value) e.value = v }) }
+const clr = (...ids) => ids.forEach(i => { const e = document.getElementById(i); if (e) e.value = '' });
+function done(i) {
+ const w = W || blankWork();
+ return [true, len(w.summary) > 0, len(w.ai.text) > 0 || w.ai.items.length > 0, w.ai.items.length > 0 && w.ai.items.every(x => x.v),
+  (REVS.given || []).some(r => TARGET && r.author === TARGET.student) && w.notes.length > 0, peerItems().length > 0 && peerItems().every(x => (w.peer[x.key] || {}).v), !!w.plan.done][i];
+}
+function render() {
+ const K = keep();
+ if (ME.role === 'teacher') { renderTeacher(); restore(K); return }
+ $('#flow').innerHTML = `<div class="sflow">${STEPS.map((s, i) => `${i === 1 || i === 4 || i === 5 ? `<span class="sgrp">${s.g.split(' · ')[0]}</span>` : ''}<button class="sstep ${UI.step === i ? 'on' : ''} ${i && done(i) ? 'done' : ''}" onclick="go(${i})"><i>${i && done(i) ? '✓' : i || '★'}</i><span><b>${s.t}</b><small>${s.s}</small></span></button>`).join('')}</div>`;
+ $('#main').innerHTML = VIEWS[UI.step]() + navBtns();
+ restore(K);
+ try { if (typeof SCENE !== 'undefined' && UI.step > 0) SCENE.place(STEPS[UI.step].sc) } catch (e) { }
+ ctPaint(); if (UI.step === 4) tPaint();
+ const on = document.querySelector('.sstep.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function hero(i, lead, cheer) { const s = STEPS[i]; return `<section class="hero">${i && done(i) ? '<span class="ribbon">✓ 완료한 단계</span>' : ''}<div class="htext"><span class="hstep">${i ? s.g : '시작하기'}</span><h2>${s.t}</h2><p class="lead">${lead}</p>${cheer ? `<p class="cheer">✦ ${cheer}</p>` : ''}</div><div class="hart">${typeof ART !== 'undefined' ? ART.hero(s.art) : ''}</div></section>` }
+function navBtns() { const i = UI.step; return `<div class="row snav">${i > 0 ? `<button class="btn" onclick="go(${i - 1})">← ${STEPS[i - 1].t}</button>` : '<span></span>'}${i < STEPS.length - 1 ? `<button class="btn p" onclick="go(${i + 1})">다음: ${STEPS[i + 1].t} →</button>` : ''}</div>` }
+
+/* ---------- 0. 시작하기 ---------- */
+function v0() {
+ return hero(0, '요약문 하나로 <b>AI 피드백</b>과 <b>동료 피드백</b>을 받고, 무엇을 받아들일지 스스로 판단해 <b>수정 계획</b>을 세웁니다. 수업은 60분 안에 끝납니다.', '오늘은 말하고, 듣고, 고를 줄 아는 사람이 되는 날입니다.')
+  + `<div class="card"><h3>수업 전에 준비할 것 두 가지</h3>
+  <ol class="big"><li><b>내 글의 요약문</b> (A4 1장 가량) — 파일이나 메모장에 저장해 두세요.</li>
+  <li><b>지정 동료 원문 검토 글</b> — 지정 동료(조에서 내 다음 순서)의 원문 전체를 읽고 <b>내용 · 구성 · 표현</b> 면에서 검토한 글. 4단계 ‘조 모임’ 화면에서 수업 전에 미리 올려도 됩니다.</li></ol>
+  ${TARGET ? `<div class="notice i">👉 내 지정 동료: <b>${esc(TARGET.name)}</b> ${MYREV ? ` · 나를 검토하는 동료: <b>${esc(MYREV.name)}</b>` : ''}</div>` : `<div class="notice w">아직 조 편성에 내 이름이 연결되지 않았습니다. 교수자에게 알려 주세요.</div>`}</div>
+  <div class="card"><h3>60분 시간표</h3><table class="tb tt"><tr><th>시간</th><th>활동</th><th>무엇을</th></tr>
+  <tr><td>0–3분</td><td>접속·안내</td><td>로그인, 오늘 흐름 확인</td></tr>
+  <tr><td>3–6분</td><td>① 요약문 올리기</td><td>준비한 요약문을 통째로 붙여 넣거나 파일로 올리기</td></tr>
+  <tr><td>6–14분</td><td>② AI에게 검토받기</td><td>프롬프트 복사 → AI에 붙여 넣기 → 지적을 내 말로 정리</td></tr>
+  <tr><td>14–20분</td><td>③ 수용 여부 정하기</td><td>AI 지적마다 수용 · 부분 수용 · 보류와 이유</td></tr>
+  <tr><td>20–21분</td><td>조별로 모이기</td><td>4~5명이 한 조</td></tr>
+  <tr><td>21–56분</td><td>④ 조 모임</td><td>1인 7분 × 5명: 발표 2분 → 지정 동료 3분 → 나머지 조원 2분 (4명 조는 28분)</td></tr>
+  <tr><td>56–60분</td><td>정리</td><td>집에서 할 일 확인</td></tr>
+  <tr><td>집에서</td><td>⑤ ⑥</td><td>받은 피드백 수용 여부 · 도움 정도 평가 → 수정 계획 제출</td></tr></table></div>
+  <div class="card"><h3>꼭 지킬 것</h3><ul>
+  <li><b>동료의 글은 AI에 넣지 않습니다.</b> AI에는 내 요약문만 넣습니다. 개인정보나 인터뷰·설문 원자료가 들어 있으면 빼고 넣으세요.</li>
+  <li>AI와 동료의 말을 다 받아들일 필요는 없습니다. <b>근거를 들어 고르는 것</b>이 오늘의 핵심입니다.</li>
+  <li>동료 피드백에 성의 없이 참여하면 학기 초에 공지한 대로 <b>태도 점수가 감점</b>될 수 있습니다.</li>
+  <li>모든 것은 <b>취소하고 다시 올릴 수 있습니다.</b> 빈칸이 있어도 제출됩니다.</li></ul></div>`;
+}
+
+/* ---------- 1. 요약문 올리기 ---------- */
+function v1() {
+ const has = len(W.summary) > 0;
+ return hero(1, '준비한 요약문(A4 1장 가량)을 <b>통째로</b> 올립니다. 단락을 나누거나 분석할 필요는 없습니다.', '첫 독자는 AI, 다음 독자는 동료입니다.')
+  + `<div class="card"><h3>내 요약문 ${has ? `<span class="badge ok">올림 · ${esc(fmt(W.summary_at))}</span>` : ''}</h3>${SAVEHINT('요약문은')}
+  ${has ? `<div class="sumbox">${br(W.summary)}</div><p class="hint">${W.summary.length.toLocaleString()}자${W.summary_name ? ' · ' + esc(W.summary_name) : ''}</p>
+   <div class="row"><button class="btn" onclick="sumCancel()">🗑 올린 요약문 취소</button><button class="btn" onclick="sumEdit()">✏️ 고쳐서 다시 올리기</button></div>`
+   : `<textarea class="t" id="sumIn" rows="14" placeholder="요약문 전체를 붙여 넣으세요.">${esc(UI.sumDraft || '')}</textarea>
+   <div class="row" style="margin-top:8px"><button class="btn p" onclick="sumUp()">⬆ 요약문 올리기</button><label class="btn">📂 파일로 올리기 (.docx · .hwpx · .pdf · .txt)<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="sumFile(this.files[0])"></label>
+   ${UI.undo ? '<button class="btn" onclick="sumUndo()">↩ 방금 취소한 요약문 되살리기</button>' : ''}</div>`}</div>`;
+}
+function sumUp() { const v = ($('#sumIn').value || '').trim(); if (!v) return toast('요약문이 비어 있습니다.'); clr('sumIn'); W.summary = v; W.summary_at = new Date().toISOString(); UI.sumDraft = ''; save('summary', 'summary_name', 'summary_at'); render(); toast('요약문을 올렸습니다.') }
+async function sumFile(f) { if (!f) return; try { const t = (await readAnyFile(f)).trim(); if (!t) return toast('내용이 비어 있습니다.'); W.summary = t; W.summary_name = f.name; W.summary_at = new Date().toISOString(); save('summary', 'summary_name', 'summary_at'); render(); toast('파일에서 요약문을 올렸습니다.') } catch (e) { toast(e.message) } }
+function sumCancel() { if (!confirm('올린 요약문을 취소할까요? 방금 취소한 것은 ‘되살리기’로 한 번 되돌릴 수 있습니다.')) return; UI.undo = { s: W.summary, n: W.summary_name, a: W.summary_at }; W.summary = ''; W.summary_name = ''; W.summary_at = null; save('summary', 'summary_name', 'summary_at'); render(); toast('요약문을 취소했습니다. 다시 올리면 됩니다.') }
+function sumUndo() { const u = UI.undo; if (!u) return; W.summary = u.s; W.summary_name = u.n; W.summary_at = u.a; UI.undo = null; save('summary', 'summary_name', 'summary_at'); render() }
+function sumEdit() { UI.sumDraft = W.summary; UI.undo = { s: W.summary, n: W.summary_name, a: W.summary_at }; W.summary = ''; save('summary'); render() }
+
+/* ---------- 2. AI 검토 ---------- */
+const PEND = '\n\n[프롬프트 끝] 위 내용을 모두 받았으면 답해 줘.';
+function aiPrompt() {
+ return `아래는 내가 쓴 보고서 초고의 요약문이야. 이 요약문을 검토해 줘.
+
+[요청] 내용 · 구성 · 표현 면에서 각각 살펴 줘.
+1. 내용: 중심 주장이 분명한가? 근거가 주장을 충분히 뒷받침하는가? 빠진 논증(반론과 반박, 숨은 전제)은 없는가?
+2. 구성: 주장 → 근거 → 반론·반박 → 결론의 흐름이 자연스러운가? 순서를 바꾸거나 합치면 좋을 곳은?
+3. 표현: 뜻이 모호하거나 주관적인 표현, 지나치게 긴 문장은 없는가?
+
+[규칙]
+- 글을 대신 쓰거나 고친 문장을 제시하지 마. 고칠 방향만 말해.
+- 가장 중요한 지적 3~5가지만, 요약문의 어느 부분인지 밝히고, 각각 3문장 이내로 써.
+
+[요약문]
+${W.summary || '(1단계에서 올린 요약문)'}` + PEND;
+}
+function v2() {
+ return hero(2, 'AI에게 <b>내 요약문</b>을 검토받습니다. 버튼을 누르면 프롬프트 전체가 복사되고 AI 창이 열립니다. 입력칸에 붙여 넣으세요.', 'AI는 거울입니다. 생각은 내가 합니다.')
+  + (len(W.summary) ? '' : '<div class="notice w">먼저 1단계에서 요약문을 올리세요. 프롬프트에 요약문이 들어갑니다.</div>')
+  + `<div class="card"><h3>① AI에게 묻기</h3>
+  <details class="aipv"><summary>보낼 프롬프트 미리 보기</summary><div class="payload">${esc(aiPrompt())}</div></details>
+  <div class="aibar"><button class="btn p" onclick="openAI('chatgpt')">🤖 ChatGPT</button><button class="btn" onclick="openAI('claude')">Claude</button><button class="btn" onclick="openAI('gemini')">Gemini</button><button class="btn" onclick="openAI('copy')">📋 복사만</button></div>
+  <p class="hint">붙여 넣은 뒤 맨 끝 <b>‘[프롬프트 끝]’</b>이 보이는지 확인하세요. 각자 자기 계정으로 씁니다. <b>동료의 글은 넣지 않습니다.</b></p></div>
+  <div class="card"><h3>② AI 지적을 내 말로 정리</h3>${SAVEHINT('AI 지적 정리가 길어지면')}
+  <p class="hint">AI 답을 그대로 옮기지 말고, 무엇이 왜 문제라고 했는지 <b>한 줄씩</b> 적으세요. 다음 단계에서 하나씩 수용 여부를 정합니다.</p>
+  ${W.ai.items.map((x, j) => `<div class="aiitem"><b>${j + 1}</b><span>${br(x.t)}</span><button class="btn s" onclick="aiDel(${j})">삭제</button></div>`).join('')}
+  <div class="row" style="align-items:flex-start"><textarea class="t" id="aiNew" rows="2" placeholder="예: 근거가 하나뿐이라 주장을 뒷받침하기에 약하다고 함 (2단락)" style="flex:1"></textarea><button class="btn p" onclick="aiAdd()">＋ 추가</button></div>
+  <label class="f" style="margin-top:12px">AI 답 전체에 대한 내 메모 (선택)</label><textarea class="t" rows="3" oninput="W.ai.text=this.value;save('ai')">${esc(W.ai.text)}</textarea></div>`;
+}
+function aiAdd() { const v = ($('#aiNew').value || '').trim(); if (!v) return toast('내용이 비어 있습니다.'); clr('aiNew'); W.ai.items.push({ id: uid(), t: v, v: '', why: '' }); save('ai'); render() }
+function aiDel(j) { if (!confirm('이 지적을 지울까요?')) return; W.ai.items.splice(j, 1); save('ai'); render() }
+const AIURL = { chatgpt: 'https://chatgpt.com/', claude: 'https://claude.ai/new', gemini: 'https://gemini.google.com/app' }, AINAME = { chatgpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini' };
+function fallbackCopy(t) { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); a.setSelectionRange(0, t.length); let ok = false; try { ok = document.execCommand('copy') } catch (e) { } a.remove(); return ok }
+async function copyFull(t) { try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(t); return true } } catch (e) { } return fallbackCopy(t) }
+let AIT = '';
+async function openAI(which) {
+ const t = aiPrompt(); AIT = t;
+ const w = which !== 'copy' ? window.open('about:blank', '_blank') : null;
+ const ok = await copyFull(t); let pre = false;
+ if (w) { let u = AIURL[which]; if (which === 'chatgpt' && encodeURIComponent(t).length <= 3500) { u += '?q=' + encodeURIComponent(t); pre = true } try { w.opener = null; w.location.href = u } catch (e) { window.open(u, '_blank', 'noopener') } }
+ const name = AINAME[which] || 'AI';
+ let m = $('#aimodal'); if (!m) { m = document.createElement('div'); m.id = 'aimodal'; m.onclick = e => { if (e.target === m) closeModal() }; document.body.appendChild(m) }
+ m.innerHTML = `<div class="aim"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">🤖 ${which === 'copy' ? '프롬프트 복사' : name + '에 보내기'}</h3><button class="btn s" onclick="closeModal()">닫기 ✕</button></div>
+ <div class="notice ${ok ? 'g' : 'w'}" style="margin:10px 0">${ok ? '✅ <b>프롬프트 전체를 복사했습니다.</b>' : '⚠ <b>자동 복사가 안 됐습니다.</b> 아래 <b>📋 전체 복사</b>를 누르거나 상자를 길게 눌러 전체 선택 → 복사하세요.'}
+ <br>${which === 'copy' ? 'AI 대화창에 붙여 넣으세요.' : pre ? `${name} 입력칸에 질문이 채워져 있습니다. 맨 끝에 ‘[프롬프트 끝]’이 보이는지 확인하세요.` : `${w ? '새 창으로 열린' : ''} <b>${name}</b> 입력칸에 <b>붙여 넣기</b>(PC: Ctrl+V, 휴대폰: 길게 눌러 붙여넣기) 하세요.`}</div>
+ <ol class="aisteps"><li>맨 끝 줄 <b>‘[프롬프트 끝]’</b>까지 들어갔는지 확인 (전체 ${t.length.toLocaleString()}자)</li><li>휴대폰에서 ChatGPT 앱이 열려 비어 있으면 붙여 넣으면 됩니다.</li><li>답을 읽고 이 창을 닫은 뒤 ②에 <b>내 말로</b> 정리하세요.</li></ol>
+ <textarea class="t aimt" readonly rows="8">${esc(t)}</textarea>
+ <div class="row" style="margin-top:8px"><button class="btn p" onclick="aiRecopy(this)">📋 전체 복사</button>${which !== 'copy' ? `<a class="btn" href="${AIURL[which]}" target="_blank" rel="noopener">${name} 다시 열기</a>` : ''}</div></div>`;
+}
+async function aiRecopy(b) { const ok = await copyFull(AIT); if (!ok) { const ta = $('#aimodal .aimt'); ta.focus(); ta.select() } b.textContent = ok ? '✅ 복사했습니다' : '선택했습니다 → 복사하세요'; setTimeout(() => b.textContent = '📋 전체 복사', 2500) }
+function closeModal() { const m = $('#aimodal'); if (m) m.remove() }
+
+/* ---------- 3. 수용 여부 ---------- */
+function v3() {
+ return hero(3, 'AI 지적마다 <b>수용 · 부분 수용 · 보류</b>를 고르고 이유를 씁니다. 조 모임에서 이 내용을 소개합니다.', '거절도 훌륭한 판단입니다. 이유만 있으면 됩니다.')
+  + (W.ai.items.length ? W.ai.items.map((x, j) => `<div class="card dec"><div class="dq"><b>${j + 1}</b> ${br(x.t)}</div>
+   <div class="vbtns">${VERD.map(v => `<button class="btn s ${x.v === v ? 'p' : ''}" onclick="aiVerd(${j},'${v}')">${v}</button>`).join('')}${x.v ? `<button class="btn s" onclick="aiVerd(${j},'')">선택 취소</button>` : ''}</div>
+   <textarea class="t" rows="2" placeholder="왜 그렇게 판단했나요? 받아들인다면 어떻게 고칠 건가요?" oninput="W.ai.items[${j}].why=this.value;save('ai')">${esc(x.why)}</textarea></div>`).join('')
+   : '<div class="notice w">2단계에서 AI 지적을 먼저 정리하세요.</div>');
+}
+function aiVerd(j, v) { W.ai.items[j].v = v; save('ai'); render() }
+
+/* ---------- 4. 조 모임 ---------- */
+const TIMER = { seg: 0, left: SEGS[0][1], run: false, h: null, end: 0, who: 0 };
+function v4() {
+ const myRev = REVS.given.find(r => TARGET && r.author === TARGET.student), recv = REVS.recv.find(r => MYREV && r.reviewer === MYREV.student) || REVS.recv[0];
+ const order = GROUP.filter(g => !g.absent);
+ return hero(4, '조원이 돌아가며 1명씩 <b>7분</b>: 발표 2분 → 지정 동료 3분 → 나머지 조원 2분. 내 차례에는 들은 의견을 아래에 바로 기록합니다.', '말로 설명하면 흐릿한 곳이 스스로 들립니다.')
+  + (REVS.missing ? '<div class="notice w">교수자가 설정(SQL)을 마치면 검토 글을 올릴 수 있습니다.</div>' : '')
+  + `<div class="card"><h3>우리 조 순서</h3>${order.length ? `<div class="order">${order.map((g, i) => `<button class="ochip ${TIMER.who === i ? 'on' : ''} ${g.student === ME.id ? 'me' : ''}" onclick="TIMER.who=${i};tReset();render()">${i + 1}. ${esc(g.name)}${g.student === ME.id ? ' (나)' : ''}</button>`).join('<span class="oarr">→</span>')}</div>
+   <p class="hint">${TARGET ? `내가 검토하는 동료: <b>${esc(TARGET.name)}</b> · ` : ''}${MYREV ? `나를 검토하는 동료: <b>${esc(MYREV.name)}</b>` : ''}</p>` : '<p class="hint">조 편성이 아직 없습니다. 교수자에게 알려 주세요.</p>'}
+  <div class="meetT"><div><div id="mseg" class="mseg"></div><div id="mtime" class="mtime"></div></div>
+  <div class="row"><button class="btn p" id="mtbtn" onclick="tToggle()"></button><button class="btn s" onclick="tSkip()">⏭ 다음 순서</button><button class="btn s" onclick="tReset()">↺ 처음부터</button>${order.length > 1 ? `<button class="btn s" onclick="TIMER.who=(TIMER.who+1)%${order.length};tReset();render()">다음 발표자 →</button>` : ''}</div></div>
+  <div class="segs">${SEGS.map(([l, s]) => `<span>${l} <b>${s / 60}분</b></span>`).join('')}</div></div>
+
+  <div class="card"><h3>✍️ 지정 동료에게 줄 검토 글 ${myRev ? `<span class="badge ok">올림 · ${esc(fmt(myRev.updated_at))}</span>` : ''}</h3>
+  ${TARGET ? `<p class="hint"><b>${esc(TARGET.name)}</b>의 원문 전체를 읽고 내용 · 구성 · 표현 면에서 검토한 글을 올립니다. 수업 전에 미리 올려도 됩니다. 발표 순서가 오면 이 글을 바탕으로 말해 주세요.</p>
+   ${TDRAFT && TDRAFT.length ? `<details class="draftv" ontoggle="if(this.open)loadTD(this)"><summary>📄 ${esc(TARGET.name)}의 원문 열기 (${esc(fmt(TDRAFT[0].created_at))})</summary><div class="dbody">불러오는 중…</div></details>` : '<p class="hint">홈페이지에 올라온 원문이 없습니다. LMS에서 원문을 확인하세요.</p>'}
+   ${SAVEHINT('검토 글은')}
+   ${myRev ? `<div class="revshow">${revHTML(myRev)}</div><div class="row"><button class="btn" onclick="revEdit()">✏️ 고쳐서 다시 올리기</button><button class="btn" onclick="revDel()">🗑 올린 검토 글 취소</button></div>`
+    : `${['content', 'structure', 'expression'].map(k => `<label class="f">${{ content: '내용', structure: '구성', expression: '표현' }[k]} 면</label><textarea class="t" id="rv_${k}" rows="4" placeholder="${{ content: '주장과 근거가 충분한가, 빠진 논증은 없는가', structure: '흐름과 단락 배열이 자연스러운가', expression: '모호하거나 주관적인 표현, 문장 호응' }[k]}">${esc((UI.revDraft || {})[k] || '')}</textarea>`).join('')}
+     <div class="row" style="margin-top:8px"><button class="btn p" onclick="revUp()">⬆ 검토 글 올리기</button><label class="btn">📂 파일로 올리기<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="revFile(this.files[0])"></label></div>`}` : '<p class="hint">지정 동료가 정해지면 여기에 나타납니다.</p>'}</div>
+
+  <div class="card"><h3>📥 내가 받은 검토 글</h3>${recv ? `<p class="hint">${esc(nameOf(recv.reviewer))} · ${esc(fmt(recv.updated_at))}</p><div class="revshow">${revHTML(recv)}</div>` : `<p class="hint">${MYREV ? esc(MYREV.name) + '이(가) 아직 올리지 않았습니다.' : '아직 없습니다.'}</p>`}</div>
+
+  <div class="card"><h3>📝 내 차례에 들은 피드백 기록</h3>
+  <p class="hint">동료가 말하는 동안 들은 것을 짧게 적으세요. 누가 말했는지 고르고 ‘기록 추가’를 누릅니다. 집에서 이 기록마다 수용 여부를 정합니다.</p>
+  ${W.notes.map((n, j) => `<div class="note"><span class="who">${esc(n.whoName || '조원')}</span><span class="nt">${br(n.text)}</span><button class="btn s" onclick="noteDel(${j})">삭제</button></div>`).join('')}
+  <div class="row" style="align-items:flex-start;gap:6px"><select class="t" id="noteWho" style="max-width:160px">${GROUP.filter(g => g.student !== ME.id).map(g => `<option value="${g.student || ''}|${esc(g.name)}">${esc(g.name)}${MYREV && g.student === MYREV.student ? ' (지정 동료)' : ''}</option>`).join('')}<option value="|조원">기타</option></select>
+  <textarea class="t" id="noteIn" rows="2" placeholder="예: 반론에 대한 반박이 약하다. 통계 자료를 더하면 좋겠다." style="flex:1"></textarea><button class="btn p" onclick="noteAdd()">＋ 기록 추가</button></div></div>`;
+}
+function revHTML(r) { return [['content', '내용'], ['structure', '구성'], ['expression', '표현'], ['body', '검토 글']].filter(([k]) => len(r[k])).map(([k, l]) => `<div class="rvk"><b>${l}</b><div>${br(r[k])}</div></div>`).join('') || '<span class="hint">(비어 있음)</span>' }
+async function loadTD(el) { const d = TDRAFT[0]; el.querySelector('.dbody').innerHTML = br(await API.draftBody(d.id)) }
+async function revUp() { const c = {}; ['content', 'structure', 'expression'].forEach(k => c[k] = ($('#rv_' + k).value || '').trim()); if (!c.content && !c.structure && !c.expression) return toast('검토 글이 비어 있습니다.'); c.body = ''; try { await API.saveReview(TARGET.student, c); clr('rv_content', 'rv_structure', 'rv_expression'); UI.revDraft = null; REVS = await API.reviews(); render(); toast('검토 글을 올렸습니다.') } catch (e) { toast('올리지 못했습니다: ' + e.message) } }
+async function revFile(f) { if (!f) return; try { const t = (await readAnyFile(f)).trim(); if (!t) return toast('내용이 비어 있습니다.'); await API.saveReview(TARGET.student, { content: '', structure: '', expression: '', body: t }); REVS = await API.reviews(); render(); toast('파일에서 검토 글을 올렸습니다.') } catch (e) { toast(e.message) } }
+async function revDel() { if (!confirm('올린 검토 글을 취소할까요? 취소한 뒤 다시 올릴 수 있습니다.')) return; await API.delReview(TARGET.student); REVS = await API.reviews(); render(); toast('검토 글을 취소했습니다.') }
+async function revEdit() { const r = REVS.given.find(x => x.author === TARGET.student); UI.revDraft = { content: r.content || r.body || '', structure: r.structure || '', expression: r.expression || '' }; await API.delReview(TARGET.student); REVS = await API.reviews(); render() }
+function noteAdd() { const v = ($('#noteIn').value || '').trim(); if (!v) return toast('기록이 비어 있습니다.'); const [who, whoName] = ($('#noteWho').value || '|조원').split('|'); clr('noteIn'); W.notes.push({ id: uid(), who: who || null, whoName, text: v, at: new Date().toISOString() }); save('notes'); render() }
+function noteDel(j) { if (!confirm('이 기록을 지울까요?')) return; W.notes.splice(j, 1); save('notes'); render() }
+// 조 모임 타이머: 끝나는 시각 기준
+const tFmt = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+function tPaint() { const a = $('#mtime'); if (!a) return; const end = TIMER.seg >= SEGS.length; $('#mseg').textContent = end ? '이 발표자 끝' : SEGS[TIMER.seg][0]; a.textContent = end ? '끝' : tFmt(TIMER.left); a.className = 'mtime' + (TIMER.left <= 20 && !end ? ' low' : ''); $('#mtbtn').textContent = end ? '↺ 다시' : TIMER.run ? '⏸ 멈춤' : '▶ 시작' }
+function tNext(auto) { TIMER.seg++; if (TIMER.seg >= SEGS.length) { clearInterval(TIMER.h); TIMER.run = false; TIMER.left = 0; try { navigator.vibrate && navigator.vibrate([300, 150, 300]) } catch (e) { } toast('⏰ 7분이 끝났습니다. 다음 발표자로 넘어가세요.') } else { TIMER.left = SEGS[TIMER.seg][1]; if (TIMER.run) TIMER.end = (auto ? TIMER.end : Date.now()) + TIMER.left * 1000; if (auto) { try { navigator.vibrate && navigator.vibrate(250) } catch (e) { } toast('⏰ 다음: ' + SEGS[TIMER.seg][0]) } } tPaint() }
+function tTick() { if (!TIMER.run) return; let l = Math.ceil((TIMER.end - Date.now()) / 1000), g = 0; while (l <= 0 && TIMER.run && g++ < 5) { tNext(true); if (!TIMER.run) return; l = Math.ceil((TIMER.end - Date.now()) / 1000) } TIMER.left = Math.max(0, l); tPaint() }
+function tToggle() { if (TIMER.run) { tTick(); clearInterval(TIMER.h); TIMER.run = false } else { if (TIMER.seg >= SEGS.length) { TIMER.seg = 0; TIMER.left = SEGS[0][1] } TIMER.run = true; TIMER.end = Date.now() + TIMER.left * 1000; clearInterval(TIMER.h); TIMER.h = setInterval(tTick, 250) } tPaint() }
+function tSkip() { if (TIMER.seg < SEGS.length) tNext(false) }
+function tReset() { clearInterval(TIMER.h); TIMER.run = false; TIMER.seg = 0; TIMER.left = SEGS[0][1]; tPaint() }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tTick() });
+
+/* ---------- 5. 받은 피드백 정리 ---------- */
+function peerItems() {
+ const out = []; const w = W || blankWork();
+ (REVS.recv || []).forEach(r => out.push({ key: 'rev:' + r.reviewer, kind: 'review', giver: r.reviewer, who: nameOf(r.reviewer), label: '지정 동료 검토 글', html: revHTML(r) }));
+ w.notes.forEach(n => out.push({ key: 'note:' + n.id, kind: 'talk', giver: n.who, who: n.whoName || '조원', label: '조 모임에서 들은 말', html: br(n.text) }));
+ return out;
+}
+function v5() {
+ const L = peerItems(), givers = [...new Map(L.filter(x => x.giver).map(x => [x.giver + ':' + x.kind, x])).values()];
+ return hero(5, '집에서 합니다. 받은 피드백마다 <b>수용 여부</b>를 정하고, 피드백을 준 동료가 <b>얼마나 도움이 됐는지</b> 평가합니다. 평가는 교수자만 봅니다.', '모든 의견을 따를 필요는 없습니다. 고마움과 판단은 함께 갈 수 있습니다.')
+  + `<div class="card"><h3>① 수용 여부</h3>${L.length ? L.map(x => { const d = W.peer[x.key] || {}; return `<div class="dec"><div class="dq"><span class="badge">${x.label}</span> <b>${esc(x.who)}</b><div style="margin-top:4px">${x.html}</div></div>
+   <div class="vbtns">${VERD.map(v => `<button class="btn s ${d.v === v ? 'p' : ''}" onclick="peerVerd('${x.key}','${v}')">${v}</button>`).join('')}${d.v ? `<button class="btn s" onclick="peerVerd('${x.key}','')">선택 취소</button>` : ''}</div>
+   <textarea class="t" rows="2" placeholder="왜 그렇게 판단했나요? 어떻게 반영할 건가요?" oninput="peerWhy('${x.key}',this.value)">${esc(d.why || '')}</textarea></div>` }).join('<hr>') : '<p class="hint">받은 검토 글이나 조 모임 기록이 아직 없습니다. 4단계에서 기록하세요.</p>'}</div>
+  <div class="card"><h3>② 동료 피드백 도움 정도 평가 <span class="hint">🔒 교수자만 봅니다</span></h3>${givers.length ? givers.map(x => { const r = RATES.find(t => t.giver === x.giver && t.kind === x.kind); return `<div class="ratebox"><div><b>${esc(x.who)}</b> · ${x.kind === 'review' ? '지정 동료 검토 글' : '조 모임에서 말로 준 의견'}</div>
+   <div class="vbtns">${HELP.map(([s, l]) => `<button class="btn s ${r && r.score === s ? 'p' : ''}" onclick="rateSet('${x.giver}','${x.kind}',${s})">${s} ${l}</button>`).join('')}${r ? `<button class="btn s" onclick="rateDel('${x.giver}','${x.kind}')">평가 취소</button>` : ''}</div>
+   ${r ? `<input class="t" placeholder="이유 한 줄 (선택)" value="${esc(r.note || '')}" oninput="rateNote('${x.giver}','${x.kind}',this.value)">` : ''}</div>` }).join('') : '<p class="hint">평가할 피드백이 없습니다. (조 모임 기록에서 ‘기타’로 고른 의견은 평가 대상에서 빠집니다.)</p>'}</div>`;
+}
+function peerVerd(k, v) { W.peer[k] = Object.assign(W.peer[k] || {}, { v }); save('peer'); render() }
+function peerWhy(k, v) { W.peer[k] = Object.assign(W.peer[k] || {}, { why: v }); save('peer') }
+async function rateSet(g, k, s) { const r = RATES.find(t => t.giver === g && t.kind === k); try { await API.rate(g, k, s, r && r.note); RATES = await API.myRatings(); render() } catch (e) { toast('저장하지 못했습니다: ' + e.message) } }
+function rateNote(g, k, v) { const r = RATES.find(t => t.giver === g && t.kind === k); if (!r) return; r.note = v; later('rn' + g + k, () => API.rate(g, k, r.score, v).catch(e => toast('저장 실패: ' + e.message)), 700) }
+async function rateDel(g, k) { await API.unrate(g, k); RATES = await API.myRatings(); render(); toast('평가를 취소했습니다.') }
+
+/* ---------- 6. 수정 계획 ---------- */
+function v6() {
+ const p = W.plan, acc = peerItems().filter(x => ['수용', '부분 수용'].includes((W.peer[x.key] || {}).v)), aiacc = W.ai.items.filter(x => ['수용', '부분 수용'].includes(x.v));
+ return hero(6, '받아들이기로 한 AI·동료 피드백을 바탕으로 <b>내 글을 어떻게 고칠지</b> 계획을 세우고 제출합니다.', '설계도가 분명하면 고쳐 쓰기가 빨라집니다.')
+  + `<div class="card"><h3>받아들이기로 한 것</h3>${aiacc.length || acc.length ? `<ul>${aiacc.map(x => `<li><span class="badge">AI · ${x.v}</span> ${esc(x.t)}</li>`).join('')}${acc.map(x => `<li><span class="badge">${esc(x.who)} · ${(W.peer[x.key] || {}).v}</span> ${x.html.replace(/<[^>]+>/g, ' ').slice(0, 160)}</li>`).join('')}</ul>` : '<p class="hint">아직 ‘수용’이나 ‘부분 수용’을 고른 피드백이 없습니다.</p>'}</div>
+  <div class="card"><h3>수정 계획 ${p.done ? `<span class="badge ok">제출 · ${esc(fmt(p.at))}</span>` : ''}</h3>${SAVEHINT('수정 계획은')}
+  <label class="f">1. 무엇을 고칠까? (가장 중요한 것부터)</label><textarea class="t" rows="3" oninput="W.plan.what=this.value;save('plan')">${esc(p.what)}</textarea>
+  <label class="f">2. 어떻게 고칠까? (어느 부분을, 어떤 방향으로)</label><textarea class="t" rows="4" oninput="W.plan.how=this.value;save('plan')">${esc(p.how)}</textarea>
+  <label class="f">3. 받아들이지 않기로 한 의견과 그 이유</label><textarea class="t" rows="3" oninput="W.plan.when=this.value;save('plan')">${esc(p.when)}</textarea>
+  <div class="row" style="margin-top:10px"><button class="btn p" onclick="planSubmit()">${p.done ? '고쳐서 다시 제출' : '수정 계획 제출'}</button>${p.done ? '<button class="btn" onclick="planCancel()">제출 취소</button>' : ''}<span class="hint">빈칸이 있어도 제출됩니다.</span></div></div>`;
+}
+function planSubmit() { W.plan.done = true; W.plan.at = new Date().toISOString(); W.status = '제출 완료'; save('plan', 'status'); render(); toast('수정 계획을 제출했습니다.') }
+function planCancel() { if (!confirm('제출을 취소할까요? 쓴 내용은 그대로 남습니다.')) return; W.plan.done = false; W.status = '진행 중'; save('plan', 'status'); render() }
+const VIEWS = [v0, v1, v2, v3, v4, v5, v6];
+
+/* ================= 수업 타이머 (교수자가 누르면 학생 화면에 보임) ================= */
+async function loadTimer() { const code = ME.role === 'teacher' ? UI.tclass : ME.class_code; if (!code) return; PLAN = await API.timer(code); ctPaint() }
+function ctRemain(t) { if (!t || !t.timer_label) return null; if (t.timer_end) return Math.max(0, Math.round((new Date(t.timer_end) - Date.now()) / 1000)); return t.timer_left || 0 }
+const mmss = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+function ctPaint() {
+ const r = ctRemain(PLAN);
+ if (ME && ME.role !== 'teacher') { let p = $('#ctpill'); if (r === null) { if (p) p.remove(); return } if (!p) { p = document.createElement('div'); p.id = 'ctpill'; document.body.appendChild(p) } p.innerHTML = `<small>⏱ ${esc(PLAN.timer_label)}</small><b>${r > 0 ? mmss(r) : '시간 종료'}</b>${PLAN.timer_end ? '' : '<small>일시정지</small>'}`; p.className = r <= 60 ? 'low' : ''; if (r === 0 && !p._rang) { p._rang = 1; toast('⏰ ' + PLAN.timer_label + ' 시간이 끝났습니다.') } if (r > 0) p._rang = 0; return }
+ const b = $('#cbt'); if (!b) return; b.textContent = r === null ? '--:--' : r > 0 ? mmss(r) : '시간 종료'; $('#cbl').textContent = PLAN && PLAN.timer_label || '타이머 꺼짐'; $('#cbs').textContent = PLAN && PLAN.timer_label ? (PLAN.timer_end ? '진행 중' : '일시정지') : '';
+}
+async function ctStart(k) { const [l, m] = k < 0 ? [($('#ctl').value || '활동').trim(), +$('#ctm').value || 5] : PLAN60[k]; await ctSave({ timer_label: l, timer_total: m * 60, timer_left: m * 60, timer_end: new Date(Date.now() + m * 60000).toISOString() }) }
+async function ctCtl(a) {
+ const t = PLAN; if (!t || !t.timer_label) return; const r = ctRemain(t);
+ if (a === 'pause') await ctSave({ timer_end: null, timer_left: r });
+ if (a === 'go') await ctSave({ timer_end: new Date(Date.now() + r * 1000).toISOString() });
+ if (a === '+' || a === '-') { const n = Math.max(0, r + (a === '+' ? 60 : -60)); await ctSave(t.timer_end ? { timer_end: new Date(Date.now() + n * 1000).toISOString() } : { timer_left: n }) }
+ if (a === 'off') await ctSave({ timer_label: null, timer_end: null, timer_left: null, timer_total: null });
+}
+async function ctSave(cols) { try { await API.setTimer(UI.tclass, cols); PLAN = await API.timer(UI.tclass); renderTeacher() } catch (e) { toast('타이머 저장 실패: ' + e.message + ' (설정 SQL을 실행했는지 확인하세요)') } }
+
+/* ================= 교수자 ================= */
+async function loadTeacher() { try { TD = await API.teacherAll(UI.tclass); TD.missing = false } catch (e) { TD = { profiles: [], roster: [], work: [], reviews: [], ratings: [], missing: e.message } } await loadTimer() }
+async function tgo(p) { UI.tpage = p; UI.view = null; await loadTeacher(); render() }
+async function tclass(c) { UI.tclass = c; UI.view = null; await loadTeacher(); render() }
+function renderTeacher() {
+ $('#flow').innerHTML = `<div class="sflow"><span class="sgrp">교수자</span>${[['dash', '★', '학생 현황'], ['timer', '⏱', '수업 타이머']].map(([k, i, t]) => `<button class="sstep ${UI.tpage === k ? 'on' : ''}" onclick="tgo('${k}')"><i>${i}</i><span><b>${t}</b></span></button>`).join('')}
+ <span class="sgrp">분반</span>${CLASSES.map(c => `<button class="sstep ${UI.tclass === c.code ? 'on' : ''}" onclick="tclass('${esc(c.code)}')"><span><b>${esc(c.name || c.code)}</b></span></button>`).join('')}</div>`;
+ $('#main').innerHTML = UI.tpage === 'timer' ? timerPage() : UI.view ? studentPage(UI.view) : dashPage();
+ ctPaint();
+}
+function stRow(p) {
+ const w = TD.work.find(x => x.owner === p.id) || blankWork(), ro = TD.roster.find(r => r.student === p.id);
+ const gv = TD.reviews.filter(r => r.reviewer === p.id), rc = TD.reviews.filter(r => r.author === p.id), rt = TD.ratings.filter(r => r.rater === p.id), got = TD.ratings.filter(r => r.giver === p.id);
+ const ai = (w.ai || {}).items || [], peerN = Object.values(w.peer || {}).filter(x => x.v).length;
+ return { p, w, ro, gv, rc, rt, got, ai, peerN };
+}
+function dashPage() {
+ if (TD.missing) return `<section class="hero"><div class="htext"><span class="hstep">교수자</span><h2>학생 현황</h2></div></section><div class="notice w">간결판 기록 표를 읽지 못했습니다. Supabase SQL Editor에서 <b>추가_SQL_간결판.sql</b>을 실행하세요.<br><span class="hint">${esc(TD.missing)}</span></div>`;
+ const rows = TD.profiles.map(stRow).sort((a, b) => ((a.ro || {}).grp || 99) - ((b.ro || {}).grp || 99) || ((a.ro || {}).ord || 0) - ((b.ro || {}).ord || 0));
+ const ok = v => v ? '<span class="ok">✓</span>' : '<span class="no">·</span>';
+ const cnt = f => rows.filter(f).length;
+ return `<section class="hero"><div class="htext"><span class="hstep">교수자</span><h2>학생 현황</h2><p class="lead">이름을 누르면 그 학생의 요약문, AI 판단, 검토 글, 조 모임 기록, 수용 여부, 도움 평가, 수정 계획을 모두 볼 수 있습니다.</p></div></section>
+ <div class="stats"><div class="stat"><b>${cnt(r => len(r.w.summary))}/${rows.length}</b>요약문 올림</div><div class="stat"><b>${cnt(r => r.ai.length)}</b>AI 지적 정리</div><div class="stat"><b>${cnt(r => r.gv.length)}</b>검토 글 올림</div><div class="stat"><b>${cnt(r => (r.w.notes || []).length)}</b>조 모임 기록</div><div class="stat"><b>${cnt(r => r.w.plan && r.w.plan.done)}</b>수정 계획 제출</div></div>
+ <div class="card" style="overflow:auto"><table class="tb dash"><tr><th>조</th><th>이름</th><th>요약문</th><th>AI 지적·판단</th><th>검토 글 줌</th><th>검토 글 받음</th><th>조 모임 기록</th><th>수용 판단</th><th>도움 평가 함</th><th>받은 도움도</th><th>수정 계획</th></tr>
+ ${rows.map(r => `<tr class="${r.ro && r.ro.absent ? 'abs' : ''}"><td>${r.ro ? r.ro.grp + '-' + r.ro.ord : '-'}</td><td><a href="#" onclick="UI.view='${r.p.id}';render();return false">${esc(r.p.name)}</a>${r.ro && r.ro.absent ? ' <span class="hint">결석</span>' : ''}</td>
+  <td>${ok(len(r.w.summary))}</td><td>${r.ai.length ? `${r.ai.filter(x => x.v).length}/${r.ai.length}` : ok(0)}</td><td>${ok(r.gv.length)}</td><td>${ok(r.rc.length)}</td><td>${(r.w.notes || []).length || ok(0)}</td><td>${r.peerN || ok(0)}</td><td>${r.rt.length || ok(0)}</td>
+  <td>${r.got.length ? (r.got.reduce((a, x) => a + x.score, 0) / r.got.length).toFixed(1) + ` (${r.got.length})` : '-'}</td><td>${ok(r.w.plan && r.w.plan.done)}</td></tr>`).join('')}</table>
+ ${rows.length ? '' : '<p class="hint">이 분반에 가입한 학생이 없습니다.</p>'}<p class="hint">조 편성과 결석 표시는 본편 홈페이지 ‘📌 오늘 활동·조 편성’에서 바꿉니다. 여기에도 그대로 적용됩니다.</p></div>`;
+}
+function studentPage(id) {
+ const r = stRow(TD.profiles.find(p => p.id === id)), w = Object.assign(blankWork(), r.w), nm = x => { const p = TD.profiles.find(q => q.id === x); return p ? p.name : '동료' };
+ const items = []; r.rc.forEach(v => items.push({ key: 'rev:' + v.reviewer, who: nm(v.reviewer), label: '지정 동료 검토 글', html: revHTML(v) })); (w.notes || []).forEach(n => items.push({ key: 'note:' + n.id, who: n.whoName, label: '조 모임에서 들은 말', html: br(n.text) }));
+ const tb = (L, who) => L.length ? `<table class="tb"><tr><th>${who}</th><th>종류</th><th>점수</th><th>이유</th></tr>${L.map(x => `<tr><td>${esc(nm(who === '평가한 학생' ? x.rater : x.giver))}</td><td>${x.kind === 'review' ? '검토 글' : '조 모임 말'}</td><td><b>${x.score}</b> ${(HELP.find(h => h[0] === x.score) || [, ''])[1]}</td><td>${esc(x.note || '')}</td></tr>`).join('')}</table>` : '<p class="hint">없음</p>';
+ return `<div class="row" style="margin-bottom:8px"><button class="btn s" onclick="UI.view=null;render()">← 학생 현황</button></div>
+ <section class="hero"><div class="htext"><span class="hstep">교수자 · ${r.ro ? r.ro.grp + '조 ' + r.ro.ord + '번' : '조 미편성'}</span><h2>${esc(r.p.name)}</h2><p class="lead">${esc(w.status)} · 마지막 저장 ${esc(fmt(w.updated_at))}</p></div></section>
+ <div class="card"><h3>① 요약문</h3>${len(w.summary) ? `<div class="sumbox">${br(w.summary)}</div><p class="hint">${w.summary.length.toLocaleString()}자 · ${esc(fmt(w.summary_at))}</p>` : '<p class="hint">(비어 있음)</p>'}</div>
+ <div class="card"><h3>② AI 지적과 ③ 수용 여부</h3>${(w.ai.items || []).length ? `<table class="tb"><tr><th>AI 지적 (학생이 정리)</th><th>판단</th><th>이유</th></tr>${w.ai.items.map(x => `<tr><td>${br(x.t)}</td><td><b>${esc(x.v || '미정')}</b></td><td>${br(x.why)}</td></tr>`).join('')}</table>` : '<p class="hint">(비어 있음)</p>'}${len(w.ai.text) ? `<p><b>AI 답 전체 메모</b><br>${br(w.ai.text)}</p>` : ''}</div>
+ <div class="card"><h3>④ 이 학생이 쓴 검토 글</h3>${r.gv.length ? r.gv.map(v => `<p class="hint">→ ${esc(nm(v.author))} · ${esc(fmt(v.updated_at))}</p><div class="revshow">${revHTML(v)}</div>`).join('') : '<p class="hint">(없음)</p>'}</div>
+ <div class="card"><h3>⑤ 받은 피드백과 수용 여부</h3>${items.length ? items.map(x => { const d = (w.peer || {})[x.key] || {}; return `<div class="dec"><div class="dq"><span class="badge">${x.label}</span> <b>${esc(x.who)}</b><div>${x.html}</div></div><p><b>판단:</b> ${esc(d.v || '미정')} ${len(d.why) ? '· ' + br(d.why) : ''}</p></div>` }).join('<hr>') : '<p class="hint">(없음)</p>'}</div>
+ <div class="card"><h3>🔒 도움 정도 평가</h3><h4>이 학생의 피드백이 받은 평가</h4>${tb(r.got, '평가한 학생')}<h4>이 학생이 준 평가</h4>${tb(r.rt, '평가받은 동료')}</div>
+ <div class="card"><h3>⑥ 수정 계획 ${w.plan.done ? `<span class="badge ok">제출 · ${esc(fmt(w.plan.at))}</span>` : '<span class="badge wip">미제출</span>'}</h3>
+ <p><b>무엇을</b><br>${br(w.plan.what) || '<span class="hint">(비어 있음)</span>'}</p><p><b>어떻게</b><br>${br(w.plan.how) || '<span class="hint">(비어 있음)</span>'}</p><p><b>받아들이지 않은 의견과 이유</b><br>${br(w.plan.when) || '<span class="hint">(비어 있음)</span>'}</p></div>`;
+}
+function timerPage() {
+ return `<section class="hero"><div class="htext"><span class="hstep">교수자</span><h2>⏱ 수업 타이머</h2><p class="lead">누르면 이 분반 학생 화면 오른쪽 아래에 남은 시간이 뜹니다 (20초 안에 반영). 60분 시간표에 맞춘 버튼입니다.</p></div></section>
+ <div class="card ctbig"><div id="cbl" class="cbl"></div><div id="cbt" class="cbt">--:--</div><div id="cbs" class="hint"></div>
+ <div class="row" style="justify-content:center;margin-top:10px"><button class="btn" onclick="ctCtl('pause')">⏸ 일시정지</button><button class="btn" onclick="ctCtl('go')">▶ 계속</button><button class="btn" onclick="ctCtl('-')">－1분</button><button class="btn" onclick="ctCtl('+')">＋1분</button><button class="btn" onclick="ctCtl('off')">끄기</button><button class="btn" onclick="document.querySelector('.ctbig').requestFullscreen&&document.querySelector('.ctbig').requestFullscreen()">⛶ 전체 화면</button></div></div>
+ <div class="card"><h3>60분 시간표 버튼</h3><div class="ctgrid">${PLAN60.map(([l, m], k) => `<button class="btn" onclick="ctStart(${k})">${esc(l)} · ${m}분</button>`).join('')}</div>
+ <div class="row" style="margin-top:10px"><input class="t" id="ctl" placeholder="직접: 활동 이름" style="max-width:220px"><input class="t" id="ctm" type="number" min="1" max="120" value="5" style="max-width:90px"><button class="btn" onclick="ctStart(-1)">직접 시작</button></div>
+ <p class="hint">조 모임 35분은 5명 조 기준(1인 7분)입니다. 4명 조만 있으면 28분이면 됩니다.</p></div>`;
+}
+
+boot();
