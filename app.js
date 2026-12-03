@@ -67,10 +67,10 @@ const UI = { presMin: true, step: 0, tpage: 'dash', tclass: null, view: null, sO
 const blankWork = () => ({ summary_hist: [], talk: {}, note: '', note_at: null, summary: '', summary_name: '', summary_at: null, ai: { text: '', items: [] }, notes: [], peer: {}, plan: { what: '', how: '', when: '', done: false, at: null }, status: '진행 중' });
 
 /* ================= 체험 모드 저장소 ================= */
-const DKEY = 'lw-halla-demo-v3';
-// 체험(시강)용 예시 분반: 40명 · 8개 조 · 조당 5명 (이름과 학과는 모두 가상)
+const DKEY = 'lw-halla-demo-v4';
+// 체험(시강)용 예시 분반: 40명 · 8개 조 · 조당 5명 (이름은 가상, 학과는 한라대 학과)
 const DEMO_NAMES = ['이서연', '김하늘', '박지호', '최유나', '정민재', '김민준', '이서준', '박도윤', '최예준', '정시우', '강하준', '조주원', '윤지호', '장지후', '임준서', '한건우', '오현우', '서우진', '신선우', '권연우', '황유준', '안정우', '송승우', '전승현', '홍시윤', '김지우', '박서윤', '최하은', '정민서', '강지민', '조수아', '윤채원', '장지유', '김민준', '한예은', '오수빈', '서다은', '신지아', '권은서', '황가은'];
-const DEMO_MAJORS = ['기계공학과', '전기전자공학과', '컴퓨터공학과', '미래자동차공학과', '건축공학과', '토목공학과', '신소재공학과', '인공지능학과', '반도체공학과', '산업경영공학과'];
+const DEMO_MAJORS = ['기계자동차공학과', '전기전자공학과', '컴퓨터공학과', '미래모빌리티공학과', '건축학과', '도시인프라공학과', 'AI정보보안학과', 'IT소프트웨어학과', '철도운전시스템학과', '소방안전학과'];
 const DEMO_TOPICS = ['자율주행차 사고의 책임은 제조사가 져야 한다', '공학 교육에 생성형 AI 활용 지침이 필요하다', '스마트 건설 기술이 현장 안전을 높인다', '전기차 배터리 재활용을 의무화해야 한다', '반도체 인력 양성은 산학 협력으로 해야 한다', '드론 배송 규제를 완화해야 한다', '공학 윤리 교육을 필수 과목으로 해야 한다', '데이터 센터 전력 문제는 재생 에너지로 풀어야 한다'];
 function demoSeed() {
  const C = 'THINK-01', now = Date.now(), t = m => new Date(now - m * 60000).toISOString();
@@ -929,6 +929,6 @@ function histInit() { try { history.replaceState(ME && ME.role === 'teacher' ? {
 function myDept() { if (ME && ME.dept) return ME.dept; const L = (CROSTER || []).filter(x => x.name === (ME && ME.name)), r = L.find(x => ME.sid4 && x.sid4 === ME.sid4) || (L.length === 1 ? L[0] : null); return (r && r.dept) || '학과' }
 function fnames() { const d = myDept(), n = (ME && ME.name) || '이름', t = (TARGET && TARGET.name) || '동료이름';
  return [['요약문', `요약문_${d}_학번_${n}`], ['보고서 초고(원문)', `보고서 초고_${d}_학번_${n}`], ['지정 동료 피드백', `${t} 피드백_${d}_학번_${n}`]] }
-function fnameBox() { return `<div class="fnbox"><b>📁 파일 이름은 이렇게 붙이세요</b><table class="tb fnt">${fnames().map(([k, v]) => `<tr><td>${k}</td><td><code>${esc(v)}</code></td></tr>`).join('')}</table><p class="hint" style="margin:4px 0 0">학과·학번·이름은 <b>내 것</b>을 씁니다. 피드백 파일 앞의 이름은 <b>피드백한 지정 동료의 이름</b>입니다. 예: <code>김하늘 피드백_기계공학과_20261234_이서연</code></p></div>` }
+function fnameBox() { return `<div class="fnbox"><b>📁 파일 이름은 이렇게 붙이세요</b><table class="tb fnt">${fnames().map(([k, v]) => `<tr><td>${k}</td><td><code>${esc(v)}</code></td></tr>`).join('')}</table><p class="hint" style="margin:4px 0 0">학과·학번·이름은 <b>내 것</b>을 씁니다. 피드백 파일 앞의 이름은 <b>피드백한 지정 동료의 이름</b>입니다. 예: <code>김하늘 피드백_기계자동차공학과_20261234_이서연</code></p></div>` }
 
 boot();
