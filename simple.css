@@ -186,3 +186,19 @@ body.haspres #ctpill{bottom:auto;top:calc(130px + env(safe-area-inset-top))}
 .flowmini{display:flex;flex-direction:column;gap:6px}.flowmini>div{display:flex;gap:10px;align-items:baseline;border-radius:10px;padding:8px 10px;background:#f6f9fd}
 .flowmini b{flex:none;min-width:84px;color:var(--h-dark)}
 @media(max-width:640px){.pgrid{grid-template-columns:1fr 1fr}.tl{flex-direction:column;gap:2px}.tlb{margin-left:-22px}.flowmini>div{flex-direction:column;gap:2px}}
+/* 조 모임: 역할별 화면 */
+.meetbar .order{margin-bottom:6px}
+.rolebar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-radius:10px;padding:6px 10px;margin:4px 0 2px;background:var(--soft)}
+.rolebadge{font-weight:800;border-radius:999px;padding:2px 10px;color:#fff;font-size:13.5px}
+.r-me .rolebadge{background:var(--h-blue)}.r-des .rolebadge{background:var(--h-dark)}.r-gen .rolebadge{background:var(--h-gray)}
+.roleintro{border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14.5px;line-height:1.6;color:#fff}
+.roleintro.r-me{background:var(--h-blue)}.roleintro.r-des{background:var(--h-dark)}.roleintro.r-gen{background:#5f6072}
+.sumbox.big{font-size:16.5px;line-height:1.9;max-height:none}
+.pdraft{max-height:360px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fbfcfe}
+details.fold{padding:0;overflow:hidden}details.fold>summary{cursor:pointer;padding:12px 16px;font-weight:800;color:var(--h-dark);list-style:none}details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::before{content:"▸ ";color:var(--h-blue)}details.fold[open]>summary::before{content:"▾ "}details.fold[open]{padding:0 16px 14px}details.fold[open]>summary{padding-left:0}
+.talk textarea{font-size:16px}
+/* 조 모임은 화면을 아껴서: 머리 그림 작게, 타이머 한 줄 */
+body.st4 .hero{padding:12px 16px;min-height:0}body.st4 .hero .hart,body.st4 .hero .cheer{display:none}body.st4 .hero h2{font-size:20px;margin:2px 0}body.st4 .hero .lead{font-size:13.5px;margin:0}
+body.st4 .meetT{padding:8px 12px;margin-top:6px}body.st4 .mtime{font-size:30px}body.st4 .mseg{font-size:12.5px}
+@media(max-width:640px){body.st4 .hero .lead{display:none}body.st4 .ochip{padding:3px 9px;font-size:13px}body.st4 .meetT .row{gap:4px}body.st4 .meetT .btn{padding:5px 9px;font-size:13px}}

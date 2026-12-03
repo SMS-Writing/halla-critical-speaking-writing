@@ -40,8 +40,8 @@ const HELP = [[5, '아주 도움이 됨'], [4, '도움이 됨'], [3, '보통'], 
 
 /* ================= 상태 ================= */
 let CROSTER = [], GSUM = [], db = null, ME = null, W = null, GROUP = [], TARGET = null, MYREV = null, TDRAFT = null, REVS = { given: null, recv: [] }, RATES = [], PLAN = null, CLASSES = [], TD = null;
-const UI = { step: 0, tpage: 'dash', tclass: null, view: null, sOpen: true };
-const blankWork = () => ({ note: '', note_at: null, summary: '', summary_name: '', summary_at: null, ai: { text: '', items: [] }, notes: [], peer: {}, plan: { what: '', how: '', when: '', done: false, at: null }, status: '진행 중' });
+const UI = { presMin: true, step: 0, tpage: 'dash', tclass: null, view: null, sOpen: true };
+const blankWork = () => ({ talk: {}, note: '', note_at: null, summary: '', summary_name: '', summary_at: null, ai: { text: '', items: [] }, notes: [], peer: {}, plan: { what: '', how: '', when: '', done: false, at: null }, status: '진행 중' });
 
 /* ================= 체험 모드 저장소 ================= */
 const DKEY = 'lw-halla-demo-v2';
@@ -326,7 +326,7 @@ function render() {
  $('#main').innerHTML = VIEWS[UI.step]() + navBtns();
  restore(K);
  try { if (typeof SCENE !== 'undefined' && UI.step > 0) SCENE.place(STEPS[UI.step].sc) } catch (e) { }
- ctPaint(); document.body.classList.toggle('haspres', UI.step === 4 && !!presenter()); if (UI.step === 4) { tPaint(); $('#main').insertAdjacentHTML('beforeend', presHTML()) }
+ ctPaint(); document.body.classList.toggle('st4', UI.step === 4); const showPres = UI.step === 4 && !!presenter() && myRole() !== 'me'; document.body.classList.toggle('haspres', showPres); if (UI.step === 4) { tPaint(); if (showPres) $('#main').insertAdjacentHTML('beforeend', presHTML()) }
  const on = document.querySelector('.sstep.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 function hero(i, lead, cheer) { const s = STEPS[i]; return `<section class="hero">${i && done(i) ? '<span class="ribbon">✓ 완료한 단계</span>' : ''}<div class="htext"><span class="hstep">${i ? s.g : '0단계 · 수업 전'}</span><h2>${s.t}</h2><p class="lead">${lead}</p>${cheer ? `<p class="cheer">✦ ${cheer}</p>` : ''}</div><div class="hart">${typeof ART !== 'undefined' ? ART.hero(s.art) : ''}</div></section>` }
@@ -492,36 +492,55 @@ function aiVerd(j, v) { W.ai.items[j].v = v; save('ai'); render() }
 /* ---------- 4. 조 모임 ---------- */
 const TIMER = { seg: 0, left: SEGS[0][1], run: false, h: null, end: 0, who: 0 };
 function v4() {
- const myRev = REVS.given.find(r => TARGET && r.author === TARGET.student), recv = REVS.recv.find(r => MYREV && r.reviewer === MYREV.student) || REVS.recv[0];
- const order = GROUP.filter(g => !g.absent);
- return hero(4, '조원이 돌아가며 1명씩 <b>7분</b>: 발표 2분 → 지정 동료 3분 → 나머지 조원 2분. 내 차례에는 들은 의견을 아래에 바로 기록합니다.', '말로 설명하면 흐릿한 곳이 스스로 들립니다.')
+ const order = GROUP.filter(g => !g.absent), pr = presenter(), role = myRole();
+ return hero(4, '조원이 돌아가며 1명씩 <b>7분</b>: 발표 2분 → 지정 토론자 3분 → 나머지 토론자 2분. 발표자를 고르면 <b>내 역할에 맞는 화면</b>이 나옵니다.', '말로 설명하면 흐릿한 곳이 스스로 들립니다.')
   + (REVS.missing ? '<div class="notice w">교수자가 설정(SQL)을 마치면 검토 글을 올릴 수 있습니다.</div>' : '')
-  + `<div class="card"><h3>우리 조 순서</h3>${order.length ? `<div class="order">${order.map((g, i) => `<button class="ochip ${TIMER.who === i ? 'on' : ''} ${g.student === ME.id ? 'me' : ''}" onclick="TIMER.who=${i};tReset();render()">${i + 1}. ${esc(g.name)}${g.student === ME.id ? ' (나)' : ''}</button>`).join('<span class="oarr">→</span>')}${order.length > 1 ? `<span class="oarr">→</span><span class="ochip ghost">${esc(order[0].name)} <em>다시 첫 사람</em></span>` : ''}</div>
-   <p class="hint">${TARGET ? `내가 검토하는 동료: <b>${esc(TARGET.name)}</b> · ` : ''}${MYREV ? `나를 검토하는 동료: <b>${esc(MYREV.name)}</b>` : ''}</p>` : '<p class="hint">조 편성이 아직 없습니다. 교수자에게 알려 주세요.</p>'}
+  + `<div class="card meetbar">${order.length ? `<div class="order">${order.map((g, i) => `<button class="ochip ${TIMER.who === i ? 'on' : ''} ${g.student === ME.id ? 'me' : ''}" onclick="TIMER.who=${i};tReset();render()">${i + 1}. ${esc(g.name)}${g.student === ME.id ? ' (나)' : ''}</button>`).join('<span class="oarr">→</span>')}${order.length > 1 ? `<span class="oarr">→</span><span class="ochip ghost">${esc(order[0].name)} <em>다시 첫 사람</em></span>` : ''}</div>` : '<p class="hint">조 편성이 아직 없습니다. 교수자에게 알려 주세요.</p>'}
+  ${pr ? `<div class="rolebar r-${role}"><span>지금 발표: <b>${esc(pr.name)}</b></span><span class="rolebadge">${{ me: '🎤 나는 발표자', des: '📝 나는 지정 토론자', gen: '💬 나는 토론자' }[role]}</span></div>` : ''}
   <div class="meetT"><div><div id="mseg" class="mseg"></div><div id="mtime" class="mtime"></div></div>
-  <div class="row"><button class="btn p" id="mtbtn" onclick="tToggle()"></button><button class="btn s" onclick="tSkip()">⏭ 다음 순서</button><button class="btn s" onclick="tReset()">↺ 처음부터</button>${order.length > 1 ? `<button class="btn s" onclick="TIMER.who=(TIMER.who+1)%${order.length};tReset();render()">다음 발표자 →</button>` : ''}</div></div>
-  <div class="segs">${SEGS.map(([l, s]) => `<span>${l} <b>${s / 60}분</b></span>`).join('')}</div>
-  <p class="hint" style="margin-top:8px">발표자 이름을 누르면 화면 아래에 <b>그 학생의 요약문</b>이 떠 있습니다. 읽는 동안 함께 보며 들으세요.</p></div>
-
-  <div class="card"><h3>✓ 구두 피드백 참고: 보고서 초고 검토 항목</h3><p class="hint">지정 동료와 나머지 조원은 이 항목을 보며 말해 주세요. 화면 아래 떠 있는 창의 ‘✓ 검토 항목’으로도 볼 수 있습니다.</p>${checkTable()}</div>
-
-  <div class="card"><h3>✍️ 지정 동료에게 줄 검토 글 ${myRev ? `<span class="badge ok">올림 · ${esc(fmt(myRev.updated_at))}</span>` : ''}</h3>
-  ${TARGET ? `<p class="hint"><b>${esc(TARGET.name)}</b>의 원문 전체를 읽고 내용 · 구성 · 표현 면에서 검토한 글을 올립니다. 수업 전에 미리 올려도 됩니다. 발표 순서가 오면 이 글을 바탕으로 말해 주세요.</p>
+  <div class="row"><button class="btn p" id="mtbtn" onclick="tToggle()"></button><button class="btn s" onclick="tSkip()">⏭ 다음 순서</button><button class="btn s" onclick="tReset()">↺</button>${order.length > 1 ? `<button class="btn s" onclick="TIMER.who=(TIMER.who+1)%${order.length};tReset();render()">다음 발표자 →</button>` : ''}</div></div></div>
+  ${pr ? rolePanel(role, pr) : ''}
+  <details class="card fold"><summary>✓ 보고서 초고 검토 항목 (구두 피드백 참고)</summary>${checkTable()}</details>
+  ${role !== 'des' ? `<details class="card fold"><summary>✍️ 내가 지정 동료(${TARGET ? esc(TARGET.name) : '—'})에게 줄 검토 글 ${(REVS.given || []).some(r => TARGET && r.author === TARGET.student) ? '<span class="badge ok">올림</span>' : '<span class="badge wip">아직</span>'}</summary>${reviewBox()}</details>` : ''}
+  ${role !== 'me' && W.notes.length ? `<details class="card fold"><summary>📝 내 차례에 들은 피드백 기록 (${W.notes.length})</summary>${notesBox()}</details>` : ''}`;
+}
+function myRole() { const pr = presenter(); if (!pr) return 'gen'; if (pr.student === ME.id) return 'me'; if (TARGET && pr.student === TARGET.student) return 'des'; return 'gen' }
+function rolePanel(role, pr) {
+ const g = pr.student === ME.id ? { summary: W.summary, ai: W.ai } : GSUM.find(x => x.student === pr.student) || {}, items = ((g.ai || {}).items || []);
+ const sumBox = (t) => `<div class="card"><h3>${t}</h3>${len(g.summary) ? `<div class="sumbox big">${br(g.summary)}</div>${items.length ? `<div class="presA"><b>AI 피드백과 수용 여부</b>${items.map(x => `<div>· ${esc(x.t)} <span class="badge">${esc(av(x.v) || '미정')}</span>${len(x.why) ? ` <span class="hint">${esc(x.why)}</span>` : ''}</div>`).join('')}</div>` : ''}` : `<p class="hint">${esc(pr.name)}이(가) 아직 요약문을 올리지 않았습니다. <button class="btn s" onclick="loadGSum(1)">↻ 새로 불러오기</button></p>`}</div>`;
+ const memo = () => `<div class="card talk"><h3>💭 추가로 생각난 말 · 하고 싶은 말</h3><p class="hint">듣다가 떠오른 질문이나 의견을 적어 두고 말할 때 참고하세요. 나만 보고 교수자도 볼 수 있습니다.</p>
+  <textarea class="t" rows="4" placeholder="예: 2단락 통계의 출처가 궁금하다. 반론으로 비용 문제 말고 형평성 문제도 있지 않을까?" oninput="talkSet('${pr.student}',this.value)">${esc((W.talk || {})[pr.student] || '')}</textarea></div>`;
+ const draftBox = () => `<div class="card"><h3>📄 ${esc(pr.name)}의 원문</h3>${(UI.pdraft || {})[pr.student] === undefined ? (loadPDraft(pr), '<p class="hint">불러오는 중…</p>') : (UI.pdraft[pr.student] ? `<div class="dbody pdraft">${br(UI.pdraft[pr.student])}</div>` : '<p class="hint">홈페이지에 올라온 원문이 없습니다. LMS에서 확인하세요.</p>')}</div>`;
+ if (role === 'me') {
+  const recv = (REVS.recv || []).find(r => MYREV && r.reviewer === MYREV.student) || (REVS.recv || [])[0];
+  return `<div class="roleintro r-me">🎤 <b>발표자 화면</b> · 내 요약문을 읽고 AI 피드백과 수용 여부를 소개하세요(2분). 이어서 지정 토론자와 조원의 말을 들으며 아래에 기록합니다.</div>`
+   + sumBox('📖 내 발표문 (요약문)')
+   + `<div class="card"><h3>📥 지정 토론자${MYREV ? `(${esc(MYREV.name)})` : ''}가 써 준 글</h3>${recv ? `<div class="revshow">${revHTML(recv)}</div>` : '<p class="hint">아직 올라오지 않았습니다.</p>'}</div>`
+   + `<div class="card"><h3>📝 들은 피드백 기록</h3>${notesBox()}</div>`;
+ }
+ if (role === 'des') return `<div class="roleintro r-des">📝 <b>지정 토론자 화면</b> · 발표를 들은 뒤 내가 준비한 검토 글을 바탕으로 3분 동안 피드백하세요.</div>`
+  + `<div class="card"><h3>✍️ 내가 쓴 검토 글</h3>${reviewBox(true)}</div>` + memo() + draftBox() + sumBox('📖 ' + esc(pr.name) + '의 요약문');
+ return `<div class="roleintro r-gen">💬 <b>토론자 화면</b> · 요약문과 원문을 보며 듣고, 지정 토론자 다음 2분 동안 떠오른 생각을 말해 주세요.</div>`
+  + sumBox('📖 ' + esc(pr.name) + '의 요약문') + memo() + draftBox();
+}
+async function loadPDraft(pr) { UI.pdraft = UI.pdraft || {}; if (UI.pdraft[pr.student] !== undefined) return; UI.pdraft[pr.student] = null; const L = await API.draftsFor(pr.student, pr.name); UI.pdraft[pr.student] = L && L.length ? await API.draftBody(L[0].id) : ''; if (UI.step === 4) render() }
+function talkSet(id, v) { W.talk = W.talk || {}; W.talk[id] = v; save('talk') }
+function reviewBox(short) {
+ const myRev = REVS.given.find(r => TARGET && r.author === TARGET.student);
+ return `  ${TARGET ? `<p class="hint"><b>${esc(TARGET.name)}</b>의 원문 전체를 읽고 내용 · 구성 · 표현 면에서 검토한 글을 올립니다. 수업 전에 미리 올려도 됩니다. 발표 순서가 오면 이 글을 바탕으로 말해 주세요.</p>
    ${TDRAFT && TDRAFT.length ? `<details class="draftv" ontoggle="if(this.open)loadTD(this)"><summary>📄 ${esc(TARGET.name)}의 원문 열기 (${esc(fmt(TDRAFT[0].created_at))})</summary><div class="dbody">불러오는 중…</div></details>` : '<p class="hint">홈페이지에 올라온 원문이 없습니다. LMS에서 원문을 확인하세요.</p>'}
    <details class="chkd"><summary>✓ 보고서 초고 검토 항목 보기</summary>${checkTable()}</details>
    ${SAVEHINT('검토 글은')}
    ${myRev ? `<div class="revshow">${revHTML(myRev)}</div><div class="row"><button class="btn" onclick="revEdit()">✏️ 고쳐서 다시 올리기</button><button class="btn" onclick="revDel()">🗑 올린 검토 글 취소</button></div>`
     : `${['content', 'structure', 'expression'].map(k => `<label class="f">${{ content: '내용', structure: '구성', expression: '표현' }[k]} 면</label><textarea class="t" id="rv_${k}" rows="4" placeholder="${{ content: '주장과 근거가 충분한가, 빠진 논증은 없는가', structure: '흐름과 단락 배열이 자연스러운가', expression: '모호하거나 주관적인 표현, 문장 호응' }[k]}">${esc((UI.revDraft || {})[k] || '')}</textarea>`).join('')}
-     <div class="row" style="margin-top:8px"><button class="btn p" onclick="revUp()">⬆ 검토 글 올리기</button><label class="btn">📂 파일로 올리기<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="revFile(this.files[0])"></label></div>`}` : '<p class="hint">지정 동료가 정해지면 여기에 나타납니다.</p>'}</div>
-
-  <div class="card"><h3>📥 내가 받은 검토 글</h3>${recv ? `<p class="hint">${esc(nameOf(recv.reviewer))} · ${esc(fmt(recv.updated_at))}</p><div class="revshow">${revHTML(recv)}</div>` : `<p class="hint">${MYREV ? esc(MYREV.name) + '이(가) 아직 올리지 않았습니다.' : '아직 없습니다.'}</p>`}</div>
-
-  <div class="card"><h3>📝 내 차례에 들은 피드백 기록</h3>
-  <p class="hint">동료가 말하는 동안 들은 것을 짧게 적으세요. 누가 말했는지 고르고 ‘기록 추가’를 누릅니다. 집에서 이 기록마다 수용 여부를 정합니다.</p>
+     <div class="row" style="margin-top:8px"><button class="btn p" onclick="revUp()">⬆ 검토 글 올리기</button><label class="btn">📂 파일로 올리기<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="revFile(this.files[0])"></label></div>`}` : '<p class="hint">지정 동료가 정해지면 여기에 나타납니다.</p>'}</div>`.replace(/<\/div>\s*$/, '');
+}
+function notesBox() {
+ return `  <p class="hint">동료가 말하는 동안 들은 것을 짧게 적으세요. 누가 말했는지 고르고 ‘기록 추가’를 누릅니다. 집에서 이 기록마다 수용 여부를 정합니다.</p>
   ${W.notes.map((n, j) => `<div class="note"><span class="who">${esc(n.whoName || '조원')}</span><span class="nt">${br(n.text)}</span><button class="btn s" onclick="noteDel(${j})">삭제</button></div>`).join('')}
   <div class="noteform"><label class="f">누가 말했나요?</label><select class="t" id="noteWho">${GROUP.filter(g => g.student !== ME.id).map(g => `<option value="${g.student || ''}|${esc(g.name)}">${esc(g.name)}${MYREV && g.student === MYREV.student ? ' (지정 동료)' : ''}</option>`).join('')}<option value="|조원">기타</option></select>
   <label class="f">들은 내용</label><textarea class="t" id="noteIn" rows="4" placeholder="예: 반론에 대한 반박이 약하다. 통계 자료를 더하면 좋겠다."></textarea>
-  <button class="btn p noteadd" onclick="noteAdd()">＋ 기록 추가</button></div></div>`;
+  <button class="btn p noteadd" onclick="noteAdd()">＋ 기록 추가</button></div></div>`.replace(/<\/div>\s*$/, '');
 }
 function revHTML(r) { return [['content', '내용'], ['structure', '구성'], ['expression', '표현'], ['body', '검토 글']].filter(([k]) => len(r[k])).map(([k, l]) => `<div class="rvk"><b>${l}</b><div>${br(r[k])}</div></div>`).join('') || '<span class="hint">(비어 있음)</span>' }
 async function loadTD(el) { const d = TDRAFT[0]; el.querySelector('.dbody').innerHTML = br(await API.draftBody(d.id)) }
@@ -652,6 +671,7 @@ ${len(w.note) ? `<div class="notice a">💬 <b>교수자에게 한 마디</b> <s
  <div class="card"><h3>② AI 지적과 ③ 수용 여부</h3>${(w.ai.items || []).length ? `<table class="tb"><tr><th>AI 지적 (학생이 정리)</th><th>판단</th><th>이유</th></tr>${w.ai.items.map(x => `<tr><td>${br(x.t)}</td><td><b>${esc(av(x.v) || '미정')}</b></td><td>${br(x.why)}</td></tr>`).join('')}</table>` : '<p class="hint">(비어 있음)</p>'}${len(w.ai.text) ? `<p><b>AI 답 전체 메모</b><br>${br(w.ai.text)}</p>` : ''}</div>
  <div class="card"><h3>④ 이 학생이 쓴 검토 글</h3>${r.gv.length ? r.gv.map(v => `<p class="hint">→ ${esc(nm(v.author))} · ${esc(fmt(v.updated_at))}</p><div class="revshow">${revHTML(v)}</div>`).join('') : '<p class="hint">(없음)</p>'}</div>
  <div class="card"><h3>⑤ 받은 피드백과 수용 여부</h3>${items.length ? items.map(x => { const d = (w.peer || {})[x.key] || {}; return `<div class="dec"><div class="dq"><span class="badge">${x.label}</span> <b>${esc(x.who)}</b><div>${x.html}</div></div><p><b>판단:</b> ${esc(d.v || '미정')} ${len(d.why) ? '· ' + br(d.why) : ''}</p></div>` }).join('<hr>') : '<p class="hint">(없음)</p>'}</div>
+ ${Object.values(w.talk || {}).some(v => len(v)) ? `<div class="card"><h3>💭 조 모임 토론 메모 (이 학생이 토론자로 적은 것)</h3>${Object.entries(w.talk).filter(([, v]) => len(v)).map(([k, v]) => `<div class="revshow"><b>${esc(nm(k))} 발표 때</b><br>${br(v)}</div>`).join('')}</div>` : ''}
  <div class="card"><h3>📋 피드백 정리표 (학생 화면과 같음)</h3>${fbTable(w, r.rc, nm)}</div>
  <div class="card"><h3>🔒 도움 정도 평가</h3><h4>이 학생의 피드백이 받은 평가</h4>${tb(r.got, '평가한 학생')}<h4>이 학생이 준 평가</h4>${tb(r.rt, '평가받은 동료')}</div>
  <div class="card"><h3>⑥ 수정 계획 ${w.plan.done ? `<span class="badge ok">제출 · ${esc(fmt(w.plan.at))}</span>` : '<span class="badge wip">미제출</span>'}</h3>

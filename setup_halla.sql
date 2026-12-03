@@ -196,6 +196,8 @@ create table if not exists public.s2_work(
 -- 교수자에게 한 마디 (본인과 교수자만 봄)
 alter table public.s2_work add column if not exists note text not null default '';
 alter table public.s2_work add column if not exists note_at timestamptz;
+-- 조 모임 토론 메모 (토론자로서 떠오른 말, 본인과 교수자만 봄)
+alter table public.s2_work add column if not exists talk jsonb not null default '{}';
 grant select, insert, update, delete on public.s2_work to authenticated;
 alter table public.s2_work enable row level security;
 drop policy if exists s2w_sel on public.s2_work;
