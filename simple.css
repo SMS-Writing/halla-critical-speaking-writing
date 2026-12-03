@@ -229,3 +229,7 @@ small.idt{font-size:.82em;color:var(--h-gray,#6b6b80);font-weight:500;margin-lef
 .pubchips .pc{font-size:13.5px;font-weight:700;padding:5px 10px;border-radius:999px}
 .pubchips .pc.ok{background:#e1f5ec;color:#16734b;border:1px solid #9fd4b6}
 .pubchips .pc.no{background:#f1f1f5;color:#6b6b80;border:1px solid #d6d6e0}
+/* AI 답변 붙여넣기 */
+.pastehow{background:var(--h-light,#b5e2f7);color:var(--h-dark,#2e2a6b);border-radius:10px;padding:9px 12px;margin:8px 0;font-size:15px;line-height:1.5}
+#aiRaw{border:2px dashed var(--h-blue,#00a9e0);min-height:110px}
+.notice.aicopy{margin-top:10px}
