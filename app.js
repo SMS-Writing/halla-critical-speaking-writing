@@ -16,13 +16,13 @@ function loadJS(src) { return new Promise((ok, no) => { const s = document.creat
 
 /* ================= 단계 · 시간표 ================= */
 const STEPS = [
- { t: '시작하기', s: '흐름 · 시간 · 준비물', art: 0, sc: 0 },
- { t: '요약문 올리기', s: '수업 시작 · 3분', g: '1단계 · 혼자', art: 1, sc: 0 },
- { t: 'AI에게 검토받기', s: '8분', g: '1단계 · 혼자', art: 5, sc: 5 },
- { t: '수용 여부 정하기', s: '6분', g: '1단계 · 혼자', art: 6, sc: 6 },
- { t: '조 모임', s: '1인 7분 · 말하고 듣고 기록', g: '2단계 · 조별', art: 12, sc: 7 },
- { t: '받은 피드백 정리', s: '집에서 · 수용 여부 · 도움 평가', g: '집에서', art: 9, sc: 9 },
- { t: '수정 계획', s: '집에서 · 제출', g: '집에서', art: 10, sc: 10 },
+ { t: '시작하기', st: '시작', gk: 'g0', s: '흐름 · 시간 · 준비물', art: 0, sc: 0 },
+ { t: '요약문 올리기', st: '요약문', gk: 'g1', s: '수업 시작 · 3분', g: '1단계 · 혼자', art: 1, sc: 0 },
+ { t: 'AI에게 검토받기', st: 'AI 검토', gk: 'g1', s: '8분', g: '1단계 · 혼자', art: 5, sc: 5 },
+ { t: '수용 여부 정하기', st: '수용 여부', gk: 'g1', s: '6분', g: '1단계 · 혼자', art: 6, sc: 6 },
+ { t: '조 모임', st: '조 모임', gk: 'g2', s: '1인 7분 · 말하고 듣고 기록', g: '2단계 · 조별', art: 12, sc: 7 },
+ { t: '받은 피드백 정리', st: '피드백 정리', gk: 'gh', s: '집에서 · 수용 여부 · 도움 평가', g: '집에서', art: 9, sc: 9 },
+ { t: '수정 계획', st: '수정 계획', gk: 'gh', s: '집에서 · 제출', g: '집에서', art: 10, sc: 10 },
 ];
 const PLAN60 = [ // 수업 타이머 프리셋 (합계 60분)
  ['접속·안내', 3], ['요약문 올리기', 3], ['AI에게 검토받기', 8], ['수용 여부 정하기', 6], ['조별로 모이기', 1], ['조 모임', 35], ['정리·집에서 할 일', 4]];
@@ -299,7 +299,8 @@ function done(i) {
 function render() {
  const K = keep();
  if (ME.role === 'teacher') { renderTeacher(); restore(K); return }
- $('#flow').innerHTML = `<div class="sflow">${STEPS.map((s, i) => `${i === 1 || i === 4 || i === 5 ? `<span class="sgrp">${s.g.split(' · ')[0]}</span>` : ''}<button class="sstep ${UI.step === i ? 'on' : ''} ${i && done(i) ? 'done' : ''}" onclick="go(${i})"><i>${i && done(i) ? '✓' : i || '★'}</i><span><b>${s.t}</b><small>${s.s}</small></span></button>`).join('')}</div>`;
+ $('#flow').innerHTML = `<div class="smenu">${STEPS.map((s, i) => `<button class="sm ${s.gk} ${UI.step === i ? 'on' : ''} ${i && done(i) ? 'done' : ''}" onclick="go(${i})" title="${s.t}"><i>${i && done(i) ? '✓' : i || '★'}</i><b>${s.st}</b><small>${s.s.split(' · ')[0]}</small></button>`).join('')}</div>
+ <div class="slegend"><span class="g1">1단계 · 혼자</span><span class="g2">2단계 · 조별</span><span class="gh">집에서</span><em>${STEPS.slice(1).filter((s, i) => done(i + 1)).length}/6 완료</em></div>`;
  $('#main').innerHTML = VIEWS[UI.step]() + navBtns();
  restore(K);
  try { if (typeof SCENE !== 'undefined' && UI.step > 0) SCENE.place(STEPS[UI.step].sc) } catch (e) { }
@@ -312,7 +313,7 @@ function navBtns() { const i = UI.step; return `<div class="row snav">${i > 0 ? 
 /* ---------- 0. 시작하기 ---------- */
 function v0() {
  return hero(0, '요약문 하나로 <b>AI 피드백</b>과 <b>동료 피드백</b>을 받고, 무엇을 받아들일지 스스로 판단해 <b>수정 계획</b>을 세웁니다. 수업은 60분 안에 끝납니다.', '오늘은 말하고, 듣고, 고를 줄 아는 사람이 되는 날입니다.')
-  + `<div class="card"><h3>수업 전에 준비할 것 두 가지</h3>
+  + circuit() + `<div class="card"><h3>수업 전에 준비할 것 두 가지</h3>
   <ol class="big"><li><b>내 글의 요약문</b> (A4 1장 가량) — 파일이나 메모장에 저장해 두세요.</li>
   <li><b>지정 동료 원문 검토 글</b> — 지정 동료(조에서 내 다음 순서)의 원문 전체를 읽고 <b>내용 · 구성 · 표현</b> 면에서 검토한 글. 4단계 ‘조 모임’ 화면에서 수업 전에 미리 올려도 됩니다.</li></ol>
   ${TARGET ? `<div class="notice i">👉 내 지정 동료: <b>${esc(TARGET.name)}</b> ${MYREV ? ` · 나를 검토하는 동료: <b>${esc(MYREV.name)}</b>` : ''}</div>` : `<div class="notice w">아직 조 편성에 내 이름이 연결되지 않았습니다. 교수자에게 알려 주세요.</div>`}</div>
@@ -490,7 +491,7 @@ async function rateDel(g, k) { await API.unrate(g, k); RATES = await API.myRatin
 function v6() {
  const p = W.plan, acc = peerItems().filter(x => ['수용', '부분 수용'].includes((W.peer[x.key] || {}).v)), aiacc = W.ai.items.filter(x => ['수용', '부분 수용'].includes(x.v));
  return hero(6, '받아들이기로 한 AI·동료 피드백을 바탕으로 <b>내 글을 어떻게 고칠지</b> 계획을 세우고 제출합니다.', '설계도가 분명하면 고쳐 쓰기가 빨라집니다.')
-  + `<div class="card"><h3>받아들이기로 한 것</h3>${aiacc.length || acc.length ? `<ul>${aiacc.map(x => `<li><span class="badge">AI · ${av(x.v)}</span> ${esc(x.t)}</li>`).join('')}${acc.map(x => `<li><span class="badge">${esc(x.who)} · ${(W.peer[x.key] || {}).v}</span> ${x.html.replace(/<[^>]+>/g, ' ').slice(0, 160)}</li>`).join('')}</ul>` : '<p class="hint">아직 ‘수용’이나 ‘부분 수용’을 고른 피드백이 없습니다.</p>'}</div>
+  + (p.done ? rocket() : '') + circuit() + `<div class="card"><h3>받아들이기로 한 것</h3>${aiacc.length || acc.length ? `<ul>${aiacc.map(x => `<li><span class="badge">AI · ${av(x.v)}</span> ${esc(x.t)}</li>`).join('')}${acc.map(x => `<li><span class="badge">${esc(x.who)} · ${(W.peer[x.key] || {}).v}</span> ${x.html.replace(/<[^>]+>/g, ' ').slice(0, 160)}</li>`).join('')}</ul>` : '<p class="hint">아직 ‘수용’이나 ‘부분 수용’을 고른 피드백이 없습니다.</p>'}</div>
   <div class="card"><h3>수정 계획 ${p.done ? `<span class="badge ok">제출 · ${esc(fmt(p.at))}</span>` : ''}</h3>${SAVEHINT('수정 계획은')}
   <label class="f">1. 무엇을 고칠까? (가장 중요한 것부터)</label><textarea class="t" rows="3" oninput="W.plan.what=this.value;save('plan')">${esc(p.what)}</textarea>
   <label class="f">2. 어떻게 고칠까? (어느 부분을, 어떤 방향으로)</label><textarea class="t" rows="4" oninput="W.plan.how=this.value;save('plan')">${esc(p.how)}</textarea>
@@ -644,5 +645,42 @@ function presHTML() {
  return `<div class="pres ${UI.presMin ? 'min' : ''}" id="pres"><div class="presH"><b>📖 지금 발표: ${esc(pr.name)}${mine ? ' (나)' : ''}</b><span><button class="btn s" onclick="loadGSum(1)">↻</button><button class="btn s" onclick="UI.presTab=UI.presTab==='chk'?'sum':'chk';render()">${UI.presTab === 'chk' ? '📖 요약문' : '✓ 검토 항목'}</button><button class="btn s" onclick="UI.presMin=!UI.presMin;render()">${UI.presMin ? '▲ 펼치기' : '▼ 접기'}</button></span></div>
  <div class="presB">${UI.presTab === 'chk' ? `<p class="hint">구두 피드백할 때 참고하세요.</p>${checkTable()}` : len(g.summary) ? `<div class="presS">${br(g.summary)}</div>${items.length ? `<div class="presA"><b>AI 피드백과 수용 여부</b>${items.map(x => `<div>· ${esc(x.t)} <span class="badge">${esc(av(x.v) || '미정')}</span>${len(x.why) ? ` <span class="hint">${esc(x.why)}</span>` : ''}</div>`).join('')}</div>` : ''}` : `<p class="hint">${UI.gsumMissing ? '요약문을 불러올 수 없습니다. 교수자가 설정(SQL)을 다시 실행해야 합니다.' : esc(pr.name) + '이(가) 아직 요약문을 올리지 않았습니다. 올린 뒤 ↻를 누르세요.'}</p>`}</div></div>`;
 }
+
+/* 목표 달성 그림: 회로 기판 위 7개 칩을 따라 전류가 흐르고, 다 마치면 전구가 켜짐 (직접 그린 SVG) */
+function circuit() {
+ const ph = window.innerWidth <= 640, fl = STEPS.map((_, i) => i ? done(i) : true), n = STEPS.length - 1, ok = fl.slice(1).filter(Boolean).length, all = ok === n;
+ const W = ph ? 360 : 780, H = ph ? 345 : 210, pts = [];
+ for (let i = 0; i < n; i++) { if (ph) pts.push(i < 3 ? [75 + i * 105, 62] : [285 - (i - 3) * 105, 172]); else pts.push([60 + i * 112, 110 + (i % 2 ? -26 : 26)]) }
+ const bulb = ph ? [75, 270] : [720, 104];
+ const C = { dark: '#2e2a6b', blue: '#00a9e0', light: '#b5e2f7', gold: '#cdb06a', gray: '#9a9ca8', bg: '#f3f8fc' };
+ let tr = '', lit = '';
+ const seg = (a, b) => { const mx = (a[0] + b[0]) / 2; return a[0] === b[0] ? `M${a[0]} ${a[1]} V${b[1]}` : `M${a[0]} ${a[1]} H${mx} V${b[1]} H${b[0]}` };
+ const all2 = pts.concat([bulb]);
+ for (let i = 0; i < all2.length - 1; i++) { const d = seg(all2[i], all2[i + 1]); tr += `<path d="${d}" stroke="#d6dfeb" stroke-width="7" fill="none" stroke-linejoin="round"/>`; if (fl[i + 1]) lit += `<path class="cflow" d="${d}" stroke="${C.blue}" stroke-width="3.5" fill="none" stroke-linejoin="round" stroke-dasharray="6 8"/>` }
+ // 배경 회로 무늬
+ let deco = ''; for (let k = 0; k < (ph ? 7 : 12); k++) { const x = (k * 67 + 23) % W, y = (k * 41 + 17) % H; deco += `<path d="M${x} ${y} h18 v12" stroke="#e3ebf4" stroke-width="2" fill="none"/><circle cx="${x + 18}" cy="${y + 14}" r="2.5" fill="#e3ebf4"/>` }
+ let chips = pts.map(([x, y], i) => { const st = i + 1, d = fl[st], on = UI.step === st;
+  const pins = [-12, 0, 12].map(o => `<path d="M${x + o} ${y - 26} v-6 M${x + o} ${y + 26} v6 M${x - 26} ${y + o} h-6 M${x + 26} ${y + o} h6" stroke="${d ? C.dark : C.gray}" stroke-width="2.5"/>`).join('');
+  return `<g style="cursor:pointer" onclick="go(${st})">${pins}<rect x="${x - 26}" y="${y - 26}" width="52" height="52" rx="9" fill="${d ? C.dark : on ? '#fff' : '#fff'}" stroke="${d ? C.dark : on ? C.blue : C.gray}" stroke-width="${on ? 3.5 : 2}"/>
+   <circle cx="${x + 15}" cy="${y - 15}" r="4.5" fill="${d ? '#5cf0b0' : on ? C.blue : '#d8dce6'}" ${d ? 'class="cled"' : ''}/>
+   <text x="${x}" y="${y + 6}" text-anchor="middle" font-size="18" font-weight="900" fill="${d ? '#fff' : on ? C.blue : C.gray}" font-family="Pretendard Variable,sans-serif">${d ? '✓' : st}</text>
+   <text x="${x}" y="${y + (ph ? 48 : (i % 2 ? -42 : 52))}" text-anchor="middle" font-size="${ph ? 12.5 : 13}" font-weight="700" fill="${d ? C.dark : '#6a6d7c'}" font-family="Pretendard Variable,sans-serif">${STEPS[st].st}</text></g>` }).join('');
+ const [bx, by] = bulb;
+ const bulbSvg = `<g ${all ? 'class="cbulb"' : ''}>${all ? `<circle cx="${bx}" cy="${by - 6}" r="44" fill="${C.gold}" opacity=".25"/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => { const r = Math.PI * a / 180; return `<path d="M${bx + Math.cos(r) * 36} ${by - 6 + Math.sin(r) * 36} L${bx + Math.cos(r) * 46} ${by - 6 + Math.sin(r) * 46}" stroke="${C.gold}" stroke-width="3.5" stroke-linecap="round"/>` }).join('')}` : ''}
+  <path d="M${bx - 20} ${by - 6} a20 20 0 1 1 40 0 c0 10 -8 14 -9 22 h-22 c-1 -8 -9 -12 -9 -22 Z" fill="${all ? '#ffe58a' : '#fff'}" stroke="${all ? C.gold : C.gray}" stroke-width="3"/>
+  <path d="M${bx - 6} ${by - 4} l6 8 6 -8" stroke="${all ? '#c98a00' : C.gray}" stroke-width="2.5" fill="none"/>
+  <rect x="${bx - 11}" y="${by + 17}" width="22" height="10" rx="3" fill="${C.dark}"/><rect x="${bx - 8}" y="${by + 28}" width="16" height="5" rx="2" fill="${C.dark}"/>
+  <text x="${bx}" y="${by + 52}" text-anchor="middle" font-size="12.5" font-weight="800" fill="${all ? C.dark : '#6a6d7c'}" font-family="Pretendard Variable,sans-serif">${all ? '완성!' : '목표'}</text></g>`;
+ return `<div class="circuit"><div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="margin:0">⚡ 나의 고쳐 쓰기 회로</h3><b class="cpct">${ok}/${n}</b></div>
+ <p class="hint" style="margin:2px 0 6px">단계를 마칠 때마다 칩에 불이 들어오고 전류가 흐릅니다. 여섯 칩을 모두 켜면 전구가 켜집니다. 칩을 누르면 그 단계로 갑니다.</p>
+ <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="진행 상황 ${ok}/${n}"><rect width="${W}" height="${H}" rx="16" fill="${C.bg}"/>${deco}${tr}${lit}${chips}${bulbSvg}</svg></div>`;
+}
+function rocket() { return `<div class="launch"><svg viewBox="0 0 240 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <rect width="240" height="200" rx="18" fill="#2e2a6b"/>${[[30, 30], [200, 40], [60, 150], [180, 140], [120, 22], [215, 100], [22, 95]].map(([x, y], i) => `<circle class="twk" style="animation-delay:${i * .3}s" cx="${x}" cy="${y}" r="${i % 3 ? 2 : 3}" fill="#b5e2f7"/>`).join('')}
+ <path d="M0 178 C60 168 180 168 240 178 V200 H0 Z" fill="#3b3684"/>
+ <g class="rk"><path d="M120 34 C140 52 146 84 142 118 H98 C94 84 100 52 120 34 Z" fill="#fff"/><circle cx="120" cy="76" r="12" fill="#00a9e0" stroke="#2e2a6b" stroke-width="4"/>
+ <path d="M98 100 L82 128 L98 122 Z M142 100 L158 128 L142 122 Z" fill="#00a9e0"/><path d="M108 118 H132 L128 128 H112 Z" fill="#bdbec0"/>
+ <path class="fire" d="M112 128 C114 146 120 158 120 162 C120 158 126 146 128 128 Z" fill="#cdb06a"/></g></svg>
+ <div><h3 style="margin:0 0 4px">🚀 발사 성공! 수정 계획을 제출했습니다</h3><p class="hint" style="margin:0">이제 계획대로 글을 고쳐 쓸 차례입니다. 고칠 점이 생기면 고쳐서 다시 제출해도 됩니다.</p></div></div>` }
 
 boot();
