@@ -21,7 +21,7 @@ const STEPS = [
  { t: 'AI에게 검토받기', st: 'AI 검토', gk: 'g1', s: '8분', g: '1단계 · 혼자', art: 5, sc: 5 },
  { t: '수용 여부 정하기', st: '수용 여부', gk: 'g1', s: '6분', g: '1단계 · 혼자', art: 6, sc: 6 },
  { t: '조 모임', st: '조 모임', gk: 'g2', s: '1인 7분 · 말하고 듣고 기록', g: '2단계 · 조별', art: 12, sc: 7 },
- { t: '받은 피드백 정리', st: '피드백 정리', gk: 'gh', s: '집에서 · 수용 여부 · 도움 평가', g: '집에서', art: 9, sc: 9 },
+ { t: '받은 피드백 정리', st: '받은 의견', gk: 'gh', s: '집에서 · 수용 여부 · 도움 평가', g: '집에서', art: 9, sc: 9 },
  { t: '수정 계획', st: '수정 계획', gk: 'gh', s: '집에서 · 제출', g: '집에서', art: 10, sc: 10 },
 ];
 const PLAN60 = [ // 수업 타이머 프리셋 (합계 60분)
@@ -299,8 +299,11 @@ function done(i) {
 function render() {
  const K = keep();
  if (ME.role === 'teacher') { renderTeacher(); restore(K); return }
- $('#flow').innerHTML = `<div class="smenu">${STEPS.map((s, i) => `<button class="sm ${s.gk} ${UI.step === i ? 'on' : ''} ${i && done(i) ? 'done' : ''}" onclick="go(${i})" title="${s.t}"><i>${i && done(i) ? '✓' : i || '★'}</i><b>${s.st}</b><small>${s.s.split(' · ')[0]}</small></button>`).join('')}</div>
- <div class="slegend"><span class="g1">1단계 · 혼자</span><span class="g2">2단계 · 조별</span><span class="gh">집에서</span><em>${STEPS.slice(1).filter((s, i) => done(i + 1)).length}/6 완료</em></div>`;
+ const cur = STEPS[UI.step], nd = STEPS.slice(1).filter((s, i) => done(i + 1)).length;
+ $('#flow').innerHTML = `<div class="smenu">
+  <span class="sgh g0"></span><span class="sgh g1">수업 · 혼자</span><span class="sgh g2">수업 · 조별</span><span class="sgh gh">집에서</span>
+  ${STEPS.map((s, i) => `<button class="sm ${s.gk} ${UI.step === i ? 'on' : ''} ${i && done(i) ? 'done' : ''}" onclick="go(${i})" title="${s.t}"><i>${i && done(i) ? '✓' : i || '★'}</i><b>${s.st}</b><small>${s.s.split(' · ')[0]}</small></button>`).join('')}</div>
+ <div class="snow"><b>${UI.step ? UI.step + '. ' : ''}${cur.t}</b><span>${cur.s}</span><em>${nd}/6 완료</em></div>`;
  $('#main').innerHTML = VIEWS[UI.step]() + navBtns();
  restore(K);
  try { if (typeof SCENE !== 'undefined' && UI.step > 0) SCENE.place(STEPS[UI.step].sc) } catch (e) { }

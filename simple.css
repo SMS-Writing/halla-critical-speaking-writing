@@ -94,21 +94,19 @@ details.chkd{margin:8px 0;border:1px dashed var(--h-blue);border-radius:10px;pad
 body.haspres main{padding-bottom:46vh}
 body.haspres #ctpill{bottom:auto;top:calc(130px + env(safe-area-inset-top))}
 @media(max-width:640px){.presS{font-size:15.5px}.presB{max-height:42vh}.presH b{font-size:14px}.tb.chk{font-size:13.5px}}
-/* 단계 메뉴: 휴대폰에서도 7단계가 한 줄에 */
-.smenu{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;max-width:1080px;margin:0 auto;padding:8px 12px 4px}
-.sm{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:7px 2px 6px;position:relative;min-width:0}
-.sm::before{content:"";position:absolute;left:10px;right:10px;top:-1px;height:3px;border-radius:0 0 3px 3px;background:var(--h-silver)}
-.sm.g1::before{background:var(--h-blue)}.sm.g2::before{background:var(--h-dark)}.sm.gh::before{background:var(--h-gold)}
+/* 단계 메뉴: 옆으로 넘기지 않고 7단계가 한눈에 (묶음 머리 + 칸) */
+.smenu{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:5px;row-gap:3px;max-width:1080px;margin:0 auto;padding:6px 10px 4px}
+.sgh{font-size:11.5px;font-weight:800;text-align:center;border-radius:6px;padding:1px 0;white-space:nowrap;overflow:hidden}
+.sgh.g0{grid-column:1/2}.sgh.g1{grid-column:2/5;background:#e4f4fc;color:#006f96}.sgh.g2{grid-column:5/6;background:#e7e6f3;color:var(--h-dark)}.sgh.gh{grid-column:6/8;background:var(--gold-soft);color:#7d6424}
+.sm{grid-row:2;display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:6px 2px 5px;min-width:0}
 .sm i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--h-dark);font-weight:900;font-size:13px}
 .sm b{font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .sm small{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .sm.done i{background:var(--h-light);color:var(--h-dark)}
-.sm.on{background:var(--h-dark);border-color:var(--h-dark)}.sm.on b,.sm.on small{color:#fff}.sm.on i{background:var(--h-blue);color:#fff}
-.slegend{display:flex;gap:10px;justify-content:center;align-items:center;font-size:11.5px;color:var(--sub);padding:0 12px 7px}
-.slegend span::before{content:"";display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle}
-.slegend .g1::before{background:var(--h-blue)}.slegend .g2::before{background:var(--h-dark)}.slegend .gh::before{background:var(--h-gold)}
-.slegend em{font-style:normal;font-weight:800;color:var(--h-dark)}
-@media(max-width:640px){.smenu{gap:3px;padding:6px 6px 2px}.sm{padding:6px 0 4px;border-radius:10px}.sm i{width:24px;height:24px;font-size:12px}.sm b{font-size:10.5px;letter-spacing:-.04em}.sm small{display:none}.slegend{gap:8px;font-size:10.5px}}
+.sm.on{background:var(--h-dark);border-color:var(--h-dark);box-shadow:0 3px 10px rgba(46,42,107,.3)}.sm.on b,.sm.on small{color:#fff}.sm.on i{background:var(--h-blue);color:#fff}
+.snow{display:flex;gap:8px;align-items:baseline;justify-content:center;flex-wrap:wrap;font-size:13px;padding:2px 12px 7px;color:var(--sub)}
+.snow b{color:var(--h-dark);font-size:14px}.snow em{font-style:normal;font-weight:800;color:#fff;background:var(--h-blue);border-radius:999px;padding:0 8px;font-size:12px}
+@media(max-width:640px){.smenu{column-gap:3px;padding:5px 5px 3px}.sgh{font-size:10px;letter-spacing:-.03em}.sm{padding:5px 0 4px;border-radius:9px}.sm i{width:24px;height:24px;font-size:12px}.sm b{font-size:10.5px;letter-spacing:-.05em}.sm small{display:none}.snow span{display:none}}
 /* 회로 그림 */
 .circuit{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:14px;box-shadow:var(--shadow)}
 .circuit svg{display:block;width:100%;height:auto;margin-top:4px}.cpct{font-size:20px;color:var(--h-blue)}
