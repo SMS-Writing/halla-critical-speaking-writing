@@ -28,6 +28,8 @@ const PLAN60 = [ // 수업 타이머 프리셋 (합계 60분)
  ['접속·안내', 3], ['요약문 올리기', 3], ['AI에게 검토받기', 8], ['수용 여부 정하기', 6], ['조별로 모이기', 1], ['조 모임', 35], ['정리·집에서 할 일', 4]];
 const SEGS = [['🎤 발표: 요약문 · AI 피드백 · 수용 여부', 120], ['📝 지정 동료: 준비한 검토 글로 피드백', 180], ['💬 나머지 조원: 떠오른 생각', 120]];
 const VERD = ['수용', '부분 수용', '보류'];
+const AIVERD = ['수용', '부분 수용', '거부']; // 생성형 AI 지적에 대한 판단
+const av = v => v === '보류' ? '거부' : v;
 const CHECK = [
  ['주제 · 내용', ['주제의 명료함', '내용의 독창성'], ['주제가 의미 있고 잘 드러나는가?', '주제에서 벗어나거나 누락된 내용은 없는가?']],
  ['구성', ['논리적 흐름', '글의 구성'], ['글쓴이의 생각이 논리적으로 전개되었는가?', '단락의 기능이 분명한가?', '단락들이 논리적으로 배열되고 있는가?']],
@@ -318,7 +320,7 @@ function v0() {
   <tr><td>0–3분</td><td>접속·안내</td><td>로그인, 오늘 흐름 확인</td></tr>
   <tr><td>3–6분</td><td>① 요약문 올리기</td><td>준비한 요약문을 통째로 붙여 넣거나 파일로 올리기</td></tr>
   <tr><td>6–14분</td><td>② AI에게 검토받기</td><td>프롬프트 복사 → AI에 붙여 넣기 → 지적을 내 말로 정리</td></tr>
-  <tr><td>14–20분</td><td>③ 수용 여부 정하기</td><td>AI 지적마다 수용 · 부분 수용 · 보류와 이유</td></tr>
+  <tr><td>14–20분</td><td>③ 수용 여부 정하기</td><td>AI 지적마다 수용 · 부분 수용 · 거부와 이유</td></tr>
   <tr><td>20–21분</td><td>조별로 모이기</td><td>4~5명이 한 조</td></tr>
   <tr><td>21–56분</td><td>④ 조 모임</td><td>1인 7분 × 5명: 발표 2분 → 지정 동료 3분 → 나머지 조원 2분 (4명 조는 28분)</td></tr>
   <tr><td>56–60분</td><td>정리</td><td>집에서 할 일 확인</td></tr>
@@ -372,8 +374,8 @@ function v2() {
   <div class="aibar"><button class="btn p" onclick="openAI('chatgpt')">🤖 ChatGPT</button><button class="btn" onclick="openAI('claude')">Claude</button><button class="btn" onclick="openAI('gemini')">Gemini</button><button class="btn" onclick="openAI('copy')">📋 복사만</button></div>
   <p class="hint">붙여 넣은 뒤 맨 끝 <b>‘[프롬프트 끝]’</b>이 보이는지 확인하세요. 각자 자기 계정으로 씁니다. <b>동료의 글은 넣지 않습니다.</b></p></div>
   <div class="card"><h3>② AI 지적을 내 말로 정리</h3>${SAVEHINT('AI 지적 정리가 길어지면')}
-  <p class="hint">AI 답을 그대로 옮기지 말고, 무엇이 왜 문제라고 했는지 <b>한 줄씩</b> 적으세요. 다음 단계에서 하나씩 수용 여부를 정합니다.</p>
-  ${W.ai.items.map((x, j) => `<div class="aiitem"><b>${j + 1}</b><span>${br(x.t)}</span><button class="btn s" onclick="aiDel(${j})">삭제</button></div>`).join('')}
+  <p class="hint">AI 답을 그대로 옮기지 말고, 무엇이 왜 문제라고 했는지 <b>한 줄씩</b> 적고 <b>수용 · 부분 수용 · 거부</b>를 고르세요. 이유는 다음 단계에서 씁니다.</p>
+  ${W.ai.items.map((x, j) => `<div class="aiitem"><b>${j + 1}</b><span>${br(x.t)}<div class="vbtns">${AIVERD.map(v => `<button class="btn s ${av(x.v) === v ? 'p' : ''}" onclick="aiVerd(${j},'${v}')">${v}</button>`).join('')}</div></span><button class="btn s" onclick="aiDel(${j})">삭제</button></div>`).join('')}
   <div class="row" style="align-items:flex-start"><textarea class="t" id="aiNew" rows="2" placeholder="예: 근거가 하나뿐이라 주장을 뒷받침하기에 약하다고 함 (2단락)" style="flex:1"></textarea><button class="btn p" onclick="aiAdd()">＋ 추가</button></div>
   <label class="f" style="margin-top:12px">AI 답 전체에 대한 내 메모 (선택)</label><textarea class="t" rows="3" oninput="W.ai.text=this.value;save('ai')">${esc(W.ai.text)}</textarea></div>`;
 }
@@ -402,9 +404,9 @@ function closeModal() { const m = $('#aimodal'); if (m) m.remove() }
 
 /* ---------- 3. 수용 여부 ---------- */
 function v3() {
- return hero(3, 'AI 지적마다 <b>수용 · 부분 수용 · 보류</b>를 고르고 이유를 씁니다. 조 모임에서 이 내용을 소개합니다.', '거절도 훌륭한 판단입니다. 이유만 있으면 됩니다.')
+ return hero(3, 'AI 지적마다 <b>수용 · 부분 수용 · 거부</b>를 고르고 이유를 씁니다. 조 모임에서 이 내용을 소개합니다.', '거절도 훌륭한 판단입니다. 이유만 있으면 됩니다.')
   + (W.ai.items.length ? W.ai.items.map((x, j) => `<div class="card dec"><div class="dq"><b>${j + 1}</b> ${br(x.t)}</div>
-   <div class="vbtns">${VERD.map(v => `<button class="btn s ${x.v === v ? 'p' : ''}" onclick="aiVerd(${j},'${v}')">${v}</button>`).join('')}${x.v ? `<button class="btn s" onclick="aiVerd(${j},'')">선택 취소</button>` : ''}</div>
+   <div class="vbtns">${AIVERD.map(v => `<button class="btn s ${av(x.v) === v ? 'p' : ''}" onclick="aiVerd(${j},'${v}')">${v}</button>`).join('')}${x.v ? `<button class="btn s" onclick="aiVerd(${j},'')">선택 취소</button>` : ''}</div>
    <textarea class="t" rows="2" placeholder="왜 그렇게 판단했나요? 받아들인다면 어떻게 고칠 건가요?" oninput="W.ai.items[${j}].why=this.value;save('ai')">${esc(x.why)}</textarea></div>`).join('')
    : '<div class="notice w">2단계에서 AI 지적을 먼저 정리하세요.</div>');
 }
@@ -488,7 +490,7 @@ async function rateDel(g, k) { await API.unrate(g, k); RATES = await API.myRatin
 function v6() {
  const p = W.plan, acc = peerItems().filter(x => ['수용', '부분 수용'].includes((W.peer[x.key] || {}).v)), aiacc = W.ai.items.filter(x => ['수용', '부분 수용'].includes(x.v));
  return hero(6, '받아들이기로 한 AI·동료 피드백을 바탕으로 <b>내 글을 어떻게 고칠지</b> 계획을 세우고 제출합니다.', '설계도가 분명하면 고쳐 쓰기가 빨라집니다.')
-  + `<div class="card"><h3>받아들이기로 한 것</h3>${aiacc.length || acc.length ? `<ul>${aiacc.map(x => `<li><span class="badge">AI · ${x.v}</span> ${esc(x.t)}</li>`).join('')}${acc.map(x => `<li><span class="badge">${esc(x.who)} · ${(W.peer[x.key] || {}).v}</span> ${x.html.replace(/<[^>]+>/g, ' ').slice(0, 160)}</li>`).join('')}</ul>` : '<p class="hint">아직 ‘수용’이나 ‘부분 수용’을 고른 피드백이 없습니다.</p>'}</div>
+  + `<div class="card"><h3>받아들이기로 한 것</h3>${aiacc.length || acc.length ? `<ul>${aiacc.map(x => `<li><span class="badge">AI · ${av(x.v)}</span> ${esc(x.t)}</li>`).join('')}${acc.map(x => `<li><span class="badge">${esc(x.who)} · ${(W.peer[x.key] || {}).v}</span> ${x.html.replace(/<[^>]+>/g, ' ').slice(0, 160)}</li>`).join('')}</ul>` : '<p class="hint">아직 ‘수용’이나 ‘부분 수용’을 고른 피드백이 없습니다.</p>'}</div>
   <div class="card"><h3>수정 계획 ${p.done ? `<span class="badge ok">제출 · ${esc(fmt(p.at))}</span>` : ''}</h3>${SAVEHINT('수정 계획은')}
   <label class="f">1. 무엇을 고칠까? (가장 중요한 것부터)</label><textarea class="t" rows="3" oninput="W.plan.what=this.value;save('plan')">${esc(p.what)}</textarea>
   <label class="f">2. 어떻게 고칠까? (어느 부분을, 어떤 방향으로)</label><textarea class="t" rows="4" oninput="W.plan.how=this.value;save('plan')">${esc(p.how)}</textarea>
@@ -555,7 +557,7 @@ function studentPage(id) {
  <section class="hero"><div class="htext"><span class="hstep">교수자 · ${r.ro ? r.ro.grp + '조 ' + r.ro.ord + '번' : '조 미편성'}</span><h2>${esc(r.p.name)}</h2><p class="lead">${esc(w.status)} · 마지막 저장 ${esc(fmt(w.updated_at))}</p></div></section>
  <div class="row" style="justify-content:flex-end;margin:-4px 0 10px"><button class="btn s" onclick="resetPw('${r.p.id}','${esc(r.p.name)}')">🔑 이 학생 비밀번호 초기화</button></div><div id="pwbox"></div>
  <div class="card"><h3>① 요약문</h3>${len(w.summary) ? `<div class="sumbox">${br(w.summary)}</div><p class="hint">${w.summary.length.toLocaleString()}자 · ${esc(fmt(w.summary_at))}</p>` : '<p class="hint">(비어 있음)</p>'}</div>
- <div class="card"><h3>② AI 지적과 ③ 수용 여부</h3>${(w.ai.items || []).length ? `<table class="tb"><tr><th>AI 지적 (학생이 정리)</th><th>판단</th><th>이유</th></tr>${w.ai.items.map(x => `<tr><td>${br(x.t)}</td><td><b>${esc(x.v || '미정')}</b></td><td>${br(x.why)}</td></tr>`).join('')}</table>` : '<p class="hint">(비어 있음)</p>'}${len(w.ai.text) ? `<p><b>AI 답 전체 메모</b><br>${br(w.ai.text)}</p>` : ''}</div>
+ <div class="card"><h3>② AI 지적과 ③ 수용 여부</h3>${(w.ai.items || []).length ? `<table class="tb"><tr><th>AI 지적 (학생이 정리)</th><th>판단</th><th>이유</th></tr>${w.ai.items.map(x => `<tr><td>${br(x.t)}</td><td><b>${esc(av(x.v) || '미정')}</b></td><td>${br(x.why)}</td></tr>`).join('')}</table>` : '<p class="hint">(비어 있음)</p>'}${len(w.ai.text) ? `<p><b>AI 답 전체 메모</b><br>${br(w.ai.text)}</p>` : ''}</div>
  <div class="card"><h3>④ 이 학생이 쓴 검토 글</h3>${r.gv.length ? r.gv.map(v => `<p class="hint">→ ${esc(nm(v.author))} · ${esc(fmt(v.updated_at))}</p><div class="revshow">${revHTML(v)}</div>`).join('') : '<p class="hint">(없음)</p>'}</div>
  <div class="card"><h3>⑤ 받은 피드백과 수용 여부</h3>${items.length ? items.map(x => { const d = (w.peer || {})[x.key] || {}; return `<div class="dec"><div class="dq"><span class="badge">${x.label}</span> <b>${esc(x.who)}</b><div>${x.html}</div></div><p><b>판단:</b> ${esc(d.v || '미정')} ${len(d.why) ? '· ' + br(d.why) : ''}</p></div>` }).join('<hr>') : '<p class="hint">(없음)</p>'}</div>
  <div class="card"><h3>🔒 도움 정도 평가</h3><h4>이 학생의 피드백이 받은 평가</h4>${tb(r.got, '평가한 학생')}<h4>이 학생이 준 평가</h4>${tb(r.rt, '평가받은 동료')}</div>
@@ -640,7 +642,7 @@ function presHTML() {
  const mine = pr.student === ME.id, g = mine ? { summary: W.summary, ai: W.ai } : GSUM.find(x => x.student === pr.student) || {};
  const items = ((g.ai || {}).items || []);
  return `<div class="pres ${UI.presMin ? 'min' : ''}" id="pres"><div class="presH"><b>📖 지금 발표: ${esc(pr.name)}${mine ? ' (나)' : ''}</b><span><button class="btn s" onclick="loadGSum(1)">↻</button><button class="btn s" onclick="UI.presTab=UI.presTab==='chk'?'sum':'chk';render()">${UI.presTab === 'chk' ? '📖 요약문' : '✓ 검토 항목'}</button><button class="btn s" onclick="UI.presMin=!UI.presMin;render()">${UI.presMin ? '▲ 펼치기' : '▼ 접기'}</button></span></div>
- <div class="presB">${UI.presTab === 'chk' ? `<p class="hint">구두 피드백할 때 참고하세요.</p>${checkTable()}` : len(g.summary) ? `<div class="presS">${br(g.summary)}</div>${items.length ? `<div class="presA"><b>AI 피드백과 수용 여부</b>${items.map(x => `<div>· ${esc(x.t)} <span class="badge">${esc(x.v || '미정')}</span>${len(x.why) ? ` <span class="hint">${esc(x.why)}</span>` : ''}</div>`).join('')}</div>` : ''}` : `<p class="hint">${UI.gsumMissing ? '요약문을 불러올 수 없습니다. 교수자가 설정(SQL)을 다시 실행해야 합니다.' : esc(pr.name) + '이(가) 아직 요약문을 올리지 않았습니다. 올린 뒤 ↻를 누르세요.'}</p>`}</div></div>`;
+ <div class="presB">${UI.presTab === 'chk' ? `<p class="hint">구두 피드백할 때 참고하세요.</p>${checkTable()}` : len(g.summary) ? `<div class="presS">${br(g.summary)}</div>${items.length ? `<div class="presA"><b>AI 피드백과 수용 여부</b>${items.map(x => `<div>· ${esc(x.t)} <span class="badge">${esc(av(x.v) || '미정')}</span>${len(x.why) ? ` <span class="hint">${esc(x.why)}</span>` : ''}</div>`).join('')}</div>` : ''}` : `<p class="hint">${UI.gsumMissing ? '요약문을 불러올 수 없습니다. 교수자가 설정(SQL)을 다시 실행해야 합니다.' : esc(pr.name) + '이(가) 아직 요약문을 올리지 않았습니다. 올린 뒤 ↻를 누르세요.'}</p>`}</div></div>`;
 }
 
 boot();
