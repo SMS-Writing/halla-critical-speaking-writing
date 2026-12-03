@@ -213,3 +213,14 @@ code{background:#eef2f8;border-radius:5px;padding:1px 6px;font-size:.92em;word-b
 .nextgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.nextgrid>div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .nextgrid>div>b{display:block;color:var(--h-dark);margin-bottom:3px}.nextgrid span{font-size:14px;color:var(--sub);line-height:1.6}
 @media(max-width:640px){.nextgrid{grid-template-columns:1fr}}
+/* 화면 안 확인창 */
+#askbox{position:fixed;inset:0;z-index:9999;background:rgba(20,18,50,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+#askbox .askc{background:#fff;border-radius:16px;max-width:440px;width:100%;padding:20px 18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.3);border-top:5px solid var(--h-blue)}
+#askbox .askm{font-size:15.5px;line-height:1.65;color:#222;max-height:60vh;overflow:auto;white-space:normal;word-break:keep-all}
+#askbox .askb{justify-content:flex-end;gap:8px;margin-top:14px}
+#askbox .askb .btn{min-width:88px;min-height:44px;font-size:15px}
+/* 동명이인 구분 표시 · 가입 칸 두 개 나란히 */
+small.idt{font-size:.82em;color:var(--h-gray,#6b6b80);font-weight:500;margin-left:2px;white-space:nowrap}
+.rp small.idt{display:block;margin:1px 0 0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:420px){.row2{grid-template-columns:1fr}}

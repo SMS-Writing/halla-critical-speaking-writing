@@ -6,9 +6,29 @@ const LIVE = !!(CFG.supabaseUrl && CFG.supabaseAnonKey && /^https:\/\//.test(CFG
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const len = s => String(s || '').trim().length;
+// 동명이인 구분: 학과 · 학번 끝 4자리 (전체 학번은 저장하지 않음)
+const sid4 = v => String(v || '').replace(/\D/g, '').slice(-4);
+const idTxt = r => [r && r.dept, r && r.sid4 ? '…' + r.sid4 : ''].filter(Boolean).join(' · ');
+const idTag = r => { const t = idTxt(r); return t ? `<small class="idt">(${esc(t)})</small>` : '' };
+function parseMember(raw) { // "이름(학과, 학번)" · "이름(학과 학번)" · "이름(학과)" · "이름"
+ const mm = String(raw).match(/^(.*?)\s*[(（]([^)）]*)[)）]\s*$/), name = (mm ? mm[1] : String(raw)).trim(), inn = mm ? mm[2] : '';
+ const num = (inn.match(/[…\d][\d*·…]*\d/g) || []).pop() || '', dept = inn.replace(num, '').replace(/[,，、·\s]+$/, '').replace(/^[,，、·\s]+/, '').trim();
+ return { name, dept, sid4: sid4(num) };
+}
 const br = s => esc(s).replace(/\n/g, '<br>');
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const fmt = t => { if (!t) return ''; const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) };
+/* 화면 안 확인창: 카카오톡 등 앱 안 브라우저는 confirm()을 막아 버튼이 안 눌리는 것처럼 보이므로 직접 그립니다 */
+function ask(msg, ok = '네, 진행', no = '아니요') {
+ return new Promise(res => {
+  const o = document.createElement('div'); o.id = 'askbox';
+  o.innerHTML = `<div class="askc" role="dialog" aria-modal="true"><div class="askm">${esc(msg).replace(/\n/g, '<br>')}</div><div class="row askb"><button class="btn" data-a="0">${no}</button><button class="btn p" data-a="1">${ok}</button></div></div>`;
+  const done = v => { o.remove(); document.removeEventListener('keydown', key); res(v) };
+  const key = e => { if (e.key === 'Escape') done(false) };
+  o.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b) done(b.dataset.a === '1'); else if (e.target === o) done(false) });
+  document.addEventListener('keydown', key); document.body.appendChild(o); o.querySelector('.btn.p').focus();
+ });
+}
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3200) }
 const debouncers = {};
 function later(k, f, ms) { clearTimeout(debouncers[k]); debouncers[k] = setTimeout(f, ms) }
@@ -47,15 +67,17 @@ const UI = { presMin: true, step: 0, tpage: 'dash', tclass: null, view: null, sO
 const blankWork = () => ({ summary_hist: [], talk: {}, note: '', note_at: null, summary: '', summary_name: '', summary_at: null, ai: { text: '', items: [] }, notes: [], peer: {}, plan: { what: '', how: '', when: '', done: false, at: null }, status: '진행 중' });
 
 /* ================= 체험 모드 저장소 ================= */
-const DKEY = 'lw-halla-demo-v2';
+const DKEY = 'lw-halla-demo-v3';
 // 체험(시강)용 예시 분반: 40명 · 8개 조 · 조당 5명 (이름과 학과는 모두 가상)
-const DEMO_NAMES = ['이서연', '김하늘', '박지호', '최유나', '정민재', '김민준', '이서준', '박도윤', '최예준', '정시우', '강하준', '조주원', '윤지호', '장지후', '임준서', '한건우', '오현우', '서우진', '신선우', '권연우', '황유준', '안정우', '송승우', '전승현', '홍시윤', '김지우', '박서윤', '최하은', '정민서', '강지민', '조수아', '윤채원', '장지유', '임하린', '한예은', '오수빈', '서다은', '신지아', '권은서', '황가은'];
+const DEMO_NAMES = ['이서연', '김하늘', '박지호', '최유나', '정민재', '김민준', '이서준', '박도윤', '최예준', '정시우', '강하준', '조주원', '윤지호', '장지후', '임준서', '한건우', '오현우', '서우진', '신선우', '권연우', '황유준', '안정우', '송승우', '전승현', '홍시윤', '김지우', '박서윤', '최하은', '정민서', '강지민', '조수아', '윤채원', '장지유', '김민준', '한예은', '오수빈', '서다은', '신지아', '권은서', '황가은'];
 const DEMO_MAJORS = ['기계공학과', '전기전자공학과', '컴퓨터공학과', '미래자동차공학과', '건축공학과', '토목공학과', '신소재공학과', '인공지능학과', '반도체공학과', '산업경영공학과'];
 const DEMO_TOPICS = ['자율주행차 사고의 책임은 제조사가 져야 한다', '공학 교육에 생성형 AI 활용 지침이 필요하다', '스마트 건설 기술이 현장 안전을 높인다', '전기차 배터리 재활용을 의무화해야 한다', '반도체 인력 양성은 산학 협력으로 해야 한다', '드론 배송 규제를 완화해야 한다', '공학 윤리 교육을 필수 과목으로 해야 한다', '데이터 센터 전력 문제는 재생 에너지로 풀어야 한다'];
 function demoSeed() {
  const C = 'THINK-01', now = Date.now(), t = m => new Date(now - m * 60000).toISOString();
  const P = [{ id: 't1', name: '선민서(교수자)', role: 'teacher', class_code: null }].concat(DEMO_NAMES.map((n, i) => ({ id: 'u' + (i + 1), name: n, role: 'student', class_code: C })));
- const roster = DEMO_NAMES.map((n, i) => ({ class_code: C, grp: Math.floor(i / 5) + 1, ord: i % 5 + 1, name: n, dept: DEMO_MAJORS[(i * 3 + Math.floor(i / 5)) % DEMO_MAJORS.length], student: 'u' + (i + 1), absent: false }));
+ const dsid = i => String(1000 + (i * 7919 + 357) % 9000), ddept = i => DEMO_MAJORS[(i * 3 + Math.floor(i / 5)) % DEMO_MAJORS.length];
+ P.forEach((p, k) => { if (k) { p.dept = ddept(k - 1); p.sid4 = dsid(k - 1) } });
+ const roster = DEMO_NAMES.map((n, i) => ({ class_code: C, grp: Math.floor(i / 5) + 1, ord: i % 5 + 1, name: n, dept: ddept(i), sid4: dsid(i), student: 'u' + (i + 1), absent: false }));
  const topic = i => DEMO_TOPICS[Math.floor(i / 5) % DEMO_TOPICS.length];
  const drafts = DEMO_NAMES.map((n, i) => ({ id: 'd' + (i + 1), class_code: C, student: 'u' + (i + 1), owner_name: n, title: n + ' 초고', file_name: n + '_초고.docx', created_at: t(3000 + i),
   body: `[${n}의 보고서 초고 · 예시]\n\n1. 서론: 본 보고서는 '${topic(i)}'는 주장을 다룬다. 최근 관련 기술이 빠르게 확산되면서 사회적 논의가 커지고 있다.\n\n2. 근거 1: 국내외 사례를 보면 제도가 기술 변화를 따라가지 못해 혼란이 생기고 있다.\n\n3. 근거 2: 전문가 인터뷰와 통계 자료는 체계적인 기준이 있을 때 효과가 크다는 점을 보여 준다.\n\n4. 반론과 반박: 비용이 많이 든다는 반론이 있으나, 장기적으로는 사고와 낭비를 줄여 오히려 비용을 아낄 수 있다.\n\n5. 결론: 따라서 '${topic(i)}'.` }));
@@ -170,7 +192,7 @@ const API = {
  },
  async saveRoster(code, groups, profiles) { // groups: [[이름…], …] 화살표 순서
   const nm = x => String(x || '').replace(/\s/g, ''), old = (TD && TD.roster || []).filter(r => r.class_code === code);
-  const rows = []; groups.forEach((g, gi) => g.forEach((raw, oi) => { const mm = String(raw).match(/^(.*?)\s*[(（]([^)）]*)[)）]\s*$/), name = mm ? mm[1].trim() : String(raw).trim(), dept = mm ? mm[2].trim() : ''; const prev = old.find(o => nm(o.name) === nm(name)), pr = profiles.find(p => nm(p.name) === nm(name)); rows.push({ class_code: code, grp: gi + 1, ord: oi + 1, name, dept, student: prev && prev.student || (pr ? pr.id : null), absent: false }) }));
+  const rows = []; groups.forEach((g, gi) => g.forEach((raw, oi) => { const { name, dept, sid4: s4 } = parseMember(raw), same = o => nm(o.name) === nm(name) && (!s4 || !o.sid4 || o.sid4 === s4), used = id => rows.some(x => x.student === id); const prev = old.find(o => same(o) && o.student && !used(o.student)), pr = profiles.find(p => same(p) && !used(p.id)); rows.push({ class_code: code, grp: gi + 1, ord: oi + 1, name, dept, sid4: s4, student: prev && prev.student || (pr ? pr.id : null), absent: false }) }));
   if (!LIVE) { DEMO.d.roster = DEMO.d.roster.filter(r => r.class_code !== code).concat(rows); DEMO.save(); return }
   let r = await db.from('roster').delete().eq('class_code', code); if (r.error) throw r.error;
   if (rows.length) { r = await db.from('roster').insert(rows); if (r.error) throw r.error }
@@ -225,11 +247,11 @@ function flashSaved() { const s = $('#saved'); if (!s) return; s.textContent = '
 window.addEventListener('beforeunload', e => { if (DIRTY.size) { flush(); e.preventDefault(); e.returnValue = '' } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && DIRTY.size) flush() });
 window.addEventListener('online', () => { if (DIRTY.size) flush() });
-function offerBackup() {
+async function offerBackup() {
  try {
   const b = JSON.parse(localStorage.getItem(BK()) || 'null'); if (!b || !b.w || !b.cols || !b.cols.length) return;
   const changed = b.cols.filter(c => JSON.stringify(b.w[c]) !== JSON.stringify(W[c])); if (!changed.length) { localStorage.removeItem(BK()); return }
-  if (confirm(`저장되지 않은 채 닫힌 작성 내용이 이 기기에 남아 있습니다 (${new Date(b.t).toLocaleString('ko-KR')}).\n되살릴까요?`)) { changed.forEach(c => W[c] = b.w[c]); save(...changed); toast('되살렸습니다.') } else localStorage.removeItem(BK());
+  if (await ask(`저장되지 않은 채 닫힌 작성 내용이 이 기기에 남아 있습니다 (${new Date(b.t).toLocaleString('ko-KR')}).\n되살릴까요?`)) { changed.forEach(c => W[c] = b.w[c]); save(...changed); toast('되살렸습니다.') } else localStorage.removeItem(BK());
  } catch (e) { }
 }
 const SAVEHINT = w => `<div class="notice savehint">💾 <b>다른 파일에 먼저 써서 저장하세요.</b> 인터넷이 끊기거나 실수로 지워지면 되살릴 수 없습니다. ${w || '긴 글은'} 메모장·한글·워드 같은 <b>내 파일에 먼저 쓰고 저장한 뒤, 복사해서 붙여 넣으세요.</b></div>`;
@@ -249,7 +271,9 @@ function showLogin(err, tab) {
  $('#main').innerHTML = `<div class="authwrap"><p class="progtag">AI 비판적 문해력 및 의사소통 역량 강화 프로그램</p><h2 style="text-align:center;margin:4px 0">요약문으로 시작하는 AI·동료 피드백 글쓰기</h2>
  <p class="hint" style="text-align:center">한라대학교 교양과정부 〈사고와 표현〉</p>
  <div class="atabs"><button class="${tab === 'in' ? 'on' : ''}" onclick="showLogin('', 'in')">로그인</button><button class="${tab === 'up' ? 'on' : ''}" onclick="showLogin('', 'up')">처음 가입</button></div>
- <div class="card">${tab === 'up' ? `<label class="f">이름 (실명)</label><input class="t" id="nm" autocomplete="name">` : ''}
+ <div class="card">${tab === 'up' ? `<label class="f">이름 (실명)</label><input class="t" id="nm" autocomplete="name">
+ <div class="row2"><div><label class="f">학과</label><input class="t" id="dp" placeholder="예: 기계자동차공학과"></div><div><label class="f">학번</label><input class="t" id="sd" inputmode="numeric" placeholder="예: 20261234"></div></div>
+ <p class="hint">학번은 <b>끝 4자리만</b> 저장되어 같은 이름의 학생을 구분하는 데 쓰입니다.</p>` : ''}
  <label class="f">이메일</label><input class="t" id="em" type="email" autocomplete="username">
  <label class="f">비밀번호${tab === 'up' ? ' (8자 이상)' : ''}</label><input class="t" id="pw" type="password" autocomplete="${tab === 'up' ? 'new-password' : 'current-password'}" onkeydown="if(event.key==='Enter')${tab === 'up' ? 'doSignup()' : 'doLogin()'}">
  ${tab === 'up' ? `<label class="f">수업 참여 코드 (교수자가 알려 준 코드)</label><input class="t" id="cc" autocapitalize="characters">
@@ -270,7 +294,7 @@ async function doSignup() {
  if (error && /registered|exists/i.test(error.message)) { const r = await db.auth.signInWithPassword({ email, password: pw }); error = r.error; data = r.data }
  if (error) return showLogin('가입하지 못했습니다: ' + error.message, 'up');
  if (!data.session) return showLogin('가입 확인 메일을 보냈습니다. 메일의 링크를 누른 뒤 로그인하세요. (교수자가 Supabase에서 메일 확인을 끄면 바로 쓸 수 있습니다)', 'in');
- const r = await db.rpc('join_class', { p_name: name, p_code: code, p_teacher_code: tcode || null });
+ const r = await db.rpc('join_class', { p_name: name, p_code: code, p_teacher_code: tcode || null, p_dept: (($('#dp') || {}).value || '').trim(), p_sid: (($('#sd') || {}).value || '').trim() });
  if (r.error) return showLogin(r.error.message, 'up');
  ME = await API.me(); await afterLogin();
 }
@@ -399,10 +423,10 @@ function vPrep() {
 }
 async function myDraftUp(f) {
  if (!f) return; let t; try { t = (await readAnyFile(f)).trim() } catch (e) { return toast(e.message) } if (!t) return toast('내용이 비어 있습니다.');
- if (!confirm(`이 원문을 올릴까요?\n\n${f.name} (${t.length.toLocaleString()}자)\n\n올리면 지정 동료와 교수자가 읽을 수 있습니다.`)) return;
+ if (!await ask(`이 원문을 올릴까요?\n\n${f.name} (${t.length.toLocaleString()}자)\n\n올리면 지정 동료와 교수자가 읽을 수 있습니다.`)) return;
  try { await API.addDraft({ class_code: ME.class_code, owner_name: ME.name, student: ME.id, title: f.name.replace(/\.[^.]+$/, ''), body: t, file_name: f.name }); UI.myDraftsLoaded = 0; render(); toast('✅ 원문을 올렸습니다. 지정 동료와 교수자가 읽을 수 있습니다.') } catch (e) { toast('올리지 못했습니다: ' + e.message) }
 }
-async function myDraftDel(id) { if (!confirm('올린 원문을 취소(삭제)할까요? 다시 올릴 수 있습니다.')) return; try { await API.delDraft(id); UI.myDraftsLoaded = 0; render(); toast('원문을 취소했습니다.') } catch (e) { toast('취소하지 못했습니다: ' + e.message) } }
+async function myDraftDel(id) { if (!await ask('올린 원문을 취소(삭제)할까요? 다시 올릴 수 있습니다.')) return; try { await API.delDraft(id); UI.myDraftsLoaded = 0; render(); toast('원문을 취소했습니다.') } catch (e) { toast('취소하지 못했습니다: ' + e.message) } }
 
 /* ---------- 1. 요약문 올리기 ---------- */
 // 요약문: 쓰는 동안은 '임시 저장'(이 기기에만, 아무에게도 안 보임) → '올리기' 확인 → 우리 조 동료와 교수자에게 공개
@@ -430,14 +454,14 @@ function v1() {
 async function sumUp() {
  const v = ($('#sumIn').value || '').trim(); if (!v) return toast('요약문이 비어 있습니다.');
  const n = (W.summary_hist || []).length + 1;
- if (!confirm(`이대로 올릴까요?${n > 1 ? ` (${n}번째 제출)` : ''}\n\n(${v.length.toLocaleString()}자) “${v.slice(0, 80)}${v.length > 80 ? '…' : ''}”\n\n올리면 우리 조 동료와 교수자에게 공개됩니다.\n올린 요약문은 취소할 수 없고, 다시 올리면 가장 최근 것이 보입니다.`)) return;
+ if (!await ask(`이대로 올릴까요?${n > 1 ? ` (${n}번째 제출)` : ''}\n\n(${v.length.toLocaleString()}자) “${v.slice(0, 80)}${v.length > 80 ? '…' : ''}”\n\n올리면 우리 조 동료와 교수자에게 공개됩니다.\n올린 요약문은 취소할 수 없고, 다시 올리면 가장 최근 것이 보입니다.`)) return;
  const at = new Date().toISOString(); W.summary_hist = (W.summary_hist || []).concat([{ text: v, at, name: W.summary_name || '' }]);
  W.summary = v; W.summary_at = at; UI.sumEditing = false; sumDraftSet(''); clr('sumIn'); UI.sumSave = 'saving'; save('summary', 'summary_name', 'summary_at', 'summary_hist'); render(); scrollTo({ top: 0, behavior: 'smooth' });
  await flush(); UI.sumSave = FAIL ? 'fail' : 'ok'; render();
  toast(FAIL ? '⚠ 아직 올라가지 않았습니다. 인터넷 연결을 확인하세요.' : `✅ 요약문이 올라갔습니다${n > 1 ? ` (${n}번째 제출)` : ''}. 우리 조 동료와 교수자에게 공개되었습니다.`);
 }
 async function sumFile(f) { if (!f) return; try { const t = (await readAnyFile(f)).trim(); if (!t) return toast('내용이 비어 있습니다.'); W.summary_name = f.name; UI.sumEditing = len(W.summary) > 0; sumDraftSet(t); render(); toast('파일 내용을 불러왔습니다. 확인한 뒤 ‘올리기’를 누르면 공개됩니다.') } catch (e) { toast(e.message) } }
-function sumCancel() { if (!confirm('올린 요약문을 취소할까요?\n취소하면 동료와 교수자에게 더 이상 보이지 않습니다. 방금 취소한 것은 ‘되살리기’로 한 번 되돌릴 수 있습니다.')) return; UI.undo = { s: W.summary, n: W.summary_name, a: W.summary_at }; sumDraftSet(W.summary); W.summary = ''; W.summary_name = ''; W.summary_at = null; save('summary', 'summary_name', 'summary_at'); render(); toast('요약문 공개를 취소했습니다. 쓴 내용은 임시 저장되어 있습니다.') }
+async function sumCancel() { if (!await ask('올린 요약문을 취소할까요?\n취소하면 동료와 교수자에게 더 이상 보이지 않습니다. 방금 취소한 것은 ‘되살리기’로 한 번 되돌릴 수 있습니다.')) return; UI.undo = { s: W.summary, n: W.summary_name, a: W.summary_at }; sumDraftSet(W.summary); W.summary = ''; W.summary_name = ''; W.summary_at = null; save('summary', 'summary_name', 'summary_at'); render(); toast('요약문 공개를 취소했습니다. 쓴 내용은 임시 저장되어 있습니다.') }
 function sumUndo() { const u = UI.undo; if (!u) return; W.summary = u.s; W.summary_name = u.n; W.summary_at = u.a; UI.undo = null; sumDraftSet(''); save('summary', 'summary_name', 'summary_at'); render(); toast('되살렸습니다. 다시 공개되었습니다.') }
 function sumEdit() { UI.sumEditing = true; if (sumDraftGet() == null) sumDraftSet(W.summary); render() }
 function sumEditCancel() { UI.sumEditing = false; sumDraftSet(''); render() }
@@ -473,7 +497,7 @@ function v2() {
   <label class="f" style="margin-top:12px">AI 답 전체에 대한 내 메모 (선택)</label><textarea class="t" rows="3" oninput="W.ai.text=this.value;save('ai')">${esc(W.ai.text)}</textarea></div>`;
 }
 function aiAdd() { const v = ($('#aiNew').value || '').trim(); if (!v) return toast('내용이 비어 있습니다.'); clr('aiNew'); W.ai.items.push({ id: uid(), t: v, v: '', why: '' }); save('ai'); render() }
-function aiDel(j) { if (!confirm('이 지적을 지울까요?')) return; W.ai.items.splice(j, 1); save('ai'); render() }
+async function aiDel(j) { if (!await ask('이 지적을 지울까요?')) return; W.ai.items.splice(j, 1); save('ai'); render() }
 const AIURL = { chatgpt: 'https://chatgpt.com/', claude: 'https://claude.ai/new', gemini: 'https://gemini.google.com/app' }, AINAME = { chatgpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini' };
 function fallbackCopy(t) { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); a.setSelectionRange(0, t.length); let ok = false; try { ok = document.execCommand('copy') } catch (e) { } a.remove(); return ok }
 async function copyFull(t) { try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(t); return true } } catch (e) { } return fallbackCopy(t) }
@@ -562,10 +586,10 @@ function revHTML(r) { return [['content', '내용'], ['structure', '구성'], ['
 async function loadTD(el) { const d = TDRAFT[0]; el.querySelector('.dbody').innerHTML = br(await API.draftBody(d.id)) }
 async function revUp() { const c = {}; ['content', 'structure', 'expression'].forEach(k => c[k] = ($('#rv_' + k).value || '').trim()); if (!c.content && !c.structure && !c.expression) return toast('검토 글이 비어 있습니다.'); c.body = ''; try { await API.saveReview(TARGET.student, c); clr('rv_content', 'rv_structure', 'rv_expression'); UI.revDraft = null; REVS = await API.reviews(); render(); toast('검토 글을 올렸습니다.') } catch (e) { toast('올리지 못했습니다: ' + e.message) } }
 async function revFile(f) { if (!f) return; try { const t = (await readAnyFile(f)).trim(); if (!t) return toast('내용이 비어 있습니다.'); await API.saveReview(TARGET.student, { content: '', structure: '', expression: '', body: t }); REVS = await API.reviews(); render(); toast('파일에서 검토 글을 올렸습니다.') } catch (e) { toast(e.message) } }
-async function revDel() { if (!confirm('올린 검토 글을 취소할까요? 취소한 뒤 다시 올릴 수 있습니다.')) return; await API.delReview(TARGET.student); REVS = await API.reviews(); render(); toast('검토 글을 취소했습니다.') }
+async function revDel() { if (!await ask('올린 검토 글을 취소할까요? 취소한 뒤 다시 올릴 수 있습니다.')) return; await API.delReview(TARGET.student); REVS = await API.reviews(); render(); toast('검토 글을 취소했습니다.') }
 async function revEdit() { const r = REVS.given.find(x => x.author === TARGET.student); UI.revDraft = { content: r.content || r.body || '', structure: r.structure || '', expression: r.expression || '' }; await API.delReview(TARGET.student); REVS = await API.reviews(); render() }
 function noteAdd() { const v = ($('#noteIn').value || '').trim(); if (!v) return toast('기록이 비어 있습니다.'); const [who, whoName] = ($('#noteWho').value || '|조원').split('|'); clr('noteIn'); W.notes.push({ id: uid(), who: who || null, whoName, text: v, at: new Date().toISOString() }); save('notes'); render() }
-function noteDel(j) { if (!confirm('이 기록을 지울까요?')) return; W.notes.splice(j, 1); save('notes'); render() }
+async function noteDel(j) { if (!await ask('이 기록을 지울까요?')) return; W.notes.splice(j, 1); save('notes'); render() }
 // 조 모임 타이머: 끝나는 시각 기준
 const tFmt = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 function tPaint() { const a = $('#mtime'); if (!a) return; const end = TIMER.seg >= SEGS.length; $('#mseg').textContent = end ? '이 발표자 끝' : SEGS[TIMER.seg][0]; a.textContent = end ? '끝' : tFmt(TIMER.left); a.className = 'mtime' + (TIMER.left <= 20 && !end ? ' low' : ''); $('#mtbtn').textContent = end ? '↺ 다시' : TIMER.run ? '⏸ 멈춤' : '▶ 시작' }
@@ -614,7 +638,7 @@ function v6() {
   <p class="hint">수업 중에 <b>문제가 생겼다면</b> 알려 주세요. 예: 로그인·비밀번호가 안 됨, 요약문이나 검토 글이 안 올라감, 화면이 멈추거나 저장이 안 됨, 조원이 결석해 피드백을 못 받음, 시간이 모자람, AI가 이상하게 답함. <b>무엇이 · 언제 · 어떻게</b> 됐는지 쓰면 도와드리기 쉽습니다.</p>
   <textarea class="t" id="noteT" rows="4" placeholder="예: 조 모임 때 지정 동료가 결석해서 검토 글을 못 받았어요.">${esc(W.note || '')}</textarea>
   <div class="row" style="margin-top:8px"><button class="btn p" onclick="noteSend()">${W.note_at ? '고쳐서 다시 보내기' : '교수자에게 보내기'}</button>${W.note_at ? `<button class="btn" onclick="noteSend(true)">🗑 삭제</button>` : ''}</div>
-  ${W.note_at ? `<div class="substat good" style="margin-top:8px">✅ <b>교수자에게 보냈습니다.</b> ${esc(fmt(W.note_at))} · 교수자 화면에 보입니다. 삭제하면 교수자에게 보이지 않습니다.</div>` : ''}</div>
+  ${UI.noteSave === 'fail' ? `<div class="substat bad" style="margin-top:8px">⚠ <b>아직 교수자에게 전달되지 않았습니다.</b> 인터넷 연결을 확인하세요. 자동으로 다시 시도합니다. <button class="btn s" onclick="flush().then(()=>{UI.noteSave=FAIL?'fail':'ok';render()})">지금 다시 보내기</button></div>` : UI.noteSave === 'saving' ? '<div class="substat wait" style="margin-top:8px">⏳ 보내는 중입니다… 창을 닫지 마세요.</div>' : W.note_at ? `<div class="substat good" style="margin-top:8px">✅ <b>교수자에게 보냈습니다.</b> ${esc(fmt(W.note_at))} · 교수자 화면에 보입니다. 삭제하면 교수자에게 보이지 않습니다.</div>` : ''}</div>
   <div class="card nextc"><h3>📅 다음 수업 안내</h3>
   <p><b>다음 시간에는 수업 중에 직접 글을 고쳐 씁니다.</b> 오늘 세운 수정 계획을 바탕으로 보고서를 고치고, 형식까지 점검합니다.</p>
   <div class="nextgrid">
@@ -625,12 +649,12 @@ function v6() {
 }
 async function planSubmit() {
  const p = W.plan, st = v => len(v) ? '작성함' : '비어 있음';
- if (!confirm(`수정 계획을 이대로 제출할까요?\n\n1. 무엇을 고칠까: ${st(p.what)}\n2. 어떻게 고칠까: ${st(p.how)}\n3. 받아들이지 않은 의견과 이유: ${st(p.when)}\n\n제출한 뒤에도 고쳐서 다시 제출하거나 취소할 수 있습니다.`)) return;
+ if (!await ask(`수정 계획을 이대로 제출할까요?\n\n1. 무엇을 고칠까: ${st(p.what)}\n2. 어떻게 고칠까: ${st(p.how)}\n3. 받아들이지 않은 의견과 이유: ${st(p.when)}\n\n제출한 뒤에도 고쳐서 다시 제출하거나 취소할 수 있습니다.`, "제출", "취소")) return;
  W.plan.done = true; W.plan.at = new Date().toISOString(); W.status = '제출 완료'; UI.planSave = 'saving'; save('plan', 'status'); render();
  await flush(); UI.planSave = FAIL ? 'fail' : 'ok'; render();
  toast(FAIL ? '⚠ 제출이 아직 저장되지 않았습니다. 인터넷 연결을 확인하세요.' : '✅ 수정 계획을 제출했습니다.'); scrollTo({ top: 0, behavior: 'smooth' });
 }
-function planCancel() { if (!confirm('제출을 취소할까요? 쓴 내용은 그대로 남습니다.')) return; W.plan.done = false; W.status = '진행 중'; save('plan', 'status'); render() }
+async function planCancel() { if (!await ask('제출을 취소할까요? 쓴 내용은 그대로 남습니다.')) return; W.plan.done = false; W.status = '진행 중'; save('plan', 'status'); render() }
 const VIEWS = [v0, v1, v2, v3, v4, v5, v6, vPrep];
 
 /* ================= 수업 타이머 (교수자가 누르면 학생 화면에 보임) ================= */
@@ -677,7 +701,7 @@ function dashPage() {
 ${rows.some(r => len(r.w.note)) ? `<div class="card tnotes"><h3>💬 학생이 교수자에게 남긴 말 · ${rows.filter(r => len(r.w.note)).length}명</h3>${rows.filter(r => len(r.w.note)).sort((a, b) => String(b.w.note_at || '').localeCompare(String(a.w.note_at || ''))).map(r => `<div class="tnote"><div class="row" style="justify-content:space-between"><a href="#" onclick="openView('${r.p.id}');return false"><b>${esc(r.p.name)}</b></a><span class="hint">${esc(fmt(r.w.note_at))}</span></div><div>${br(r.w.note)}</div></div>`).join('')}</div>` : ''}
  <div class="stats"><div class="stat"><b>${cnt(r => len(r.w.summary))}/${rows.length}</b>요약문 올림</div><div class="stat"><b>${cnt(r => r.ai.length)}</b>AI 지적 정리</div><div class="stat"><b>${cnt(r => r.gv.length)}</b>검토 글 올림</div><div class="stat"><b>${cnt(r => (r.w.notes || []).length)}</b>조 모임 기록</div><div class="stat"><b>${cnt(r => r.w.plan && r.w.plan.done)}</b>수정 계획 제출</div></div>
  <div class="card" style="overflow:auto"><table class="tb dash"><tr><th>조</th><th>이름</th><th>요약문</th><th>AI 지적·판단</th><th>검토 글 줌</th><th>검토 글 받음</th><th>조 모임 기록</th><th>수용 판단</th><th>도움 평가 함</th><th>받은 도움도</th><th>수정 계획</th></tr>
- ${rows.map(r => `<tr class="${r.ro && r.ro.absent ? 'abs' : ''}"><td>${r.ro ? r.ro.grp + '-' + r.ro.ord : '-'}</td><td><a href="#" onclick="openView('${r.p.id}');return false">${esc(r.p.name)}</a>${r.ro ? ` <button class="mini ${r.ro.absent ? 'on' : ''}" onclick="absToggle(${r.ro.grp},${r.ro.ord},${!r.ro.absent})">${r.ro.absent ? '결석' : '출석'}</button>` : ''}</td>
+ ${rows.map(r => `<tr class="${r.ro && r.ro.absent ? 'abs' : ''}"><td>${r.ro ? r.ro.grp + '-' + r.ro.ord : '-'}</td><td><a href="#" onclick="openView('${r.p.id}');return false">${esc(r.p.name)}</a>${idTag(r.p.dept || r.p.sid4 ? r.p : r.ro)}${r.ro ? ` <button class="mini ${r.ro.absent ? 'on' : ''}" onclick="absToggle(${r.ro.grp},${r.ro.ord},${!r.ro.absent})">${r.ro.absent ? '결석' : '출석'}</button>` : ''}</td>
   <td>${ok(len(r.w.summary))}</td><td>${r.ai.length ? `${r.ai.filter(x => x.v).length}/${r.ai.length}` : ok(0)}</td><td>${ok(r.gv.length)}</td><td>${ok(r.rc.length)}</td><td>${(r.w.notes || []).length || ok(0)}</td><td>${r.peerN || ok(0)}</td><td>${r.rt.length || ok(0)}</td>
   <td>${r.got.length ? (r.got.reduce((a, x) => a + x.score, 0) / r.got.length).toFixed(1) + ` (${r.got.length})` : '-'}</td><td>${ok(r.w.plan && r.w.plan.done)}</td></tr>`).join('')}</table>
  ${rows.length ? '' : '<p class="hint">이 분반에 가입한 학생이 없습니다.</p>'}<p class="hint">‘출석/결석’을 누르면 바로 바뀝니다. 결석한 학생은 조 순서와 지정 동료에서 빠지고, 화살표가 다음 사람으로 넘어갑니다. 조 편성은 ‘👥 조 편성’에서 바꿉니다.</p></div>`;
@@ -687,7 +711,7 @@ function studentPage(id) {
  const items = []; r.rc.forEach(v => items.push({ key: 'rev:' + v.reviewer, who: nm(v.reviewer), label: '지정 동료 검토 글', html: revHTML(v) })); (w.notes || []).forEach(n => items.push({ key: 'note:' + n.id, who: n.whoName, label: '조 모임에서 들은 말', html: br(n.text) }));
  const tb = (L, who) => L.length ? `<table class="tb"><tr><th>${who}</th><th>종류</th><th>점수</th><th>이유</th></tr>${L.map(x => `<tr><td>${esc(nm(who === '평가한 학생' ? x.rater : x.giver))}</td><td>${x.kind === 'review' ? '검토 글' : '조 모임 말'}</td><td><b>${x.score}</b> ${(HELP.find(h => h[0] === x.score) || [, ''])[1]}</td><td>${esc(x.note || '')}</td></tr>`).join('')}</table>` : '<p class="hint">없음</p>';
  return `<div class="row" style="margin-bottom:8px"><button class="btn s" onclick="history.length>1?history.back():(UI.view=null,render())">← 뒤로</button></div>
- <section class="hero"><div class="htext"><span class="hstep">교수자 · ${r.ro ? r.ro.grp + '조 ' + r.ro.ord + '번' : '조 미편성'}</span><h2>${esc(r.p.name)}</h2><p class="lead">${esc(w.status)} · 마지막 저장 ${esc(fmt(w.updated_at))}</p></div></section>
+ <section class="hero"><div class="htext"><span class="hstep">교수자 · ${r.ro ? r.ro.grp + '조 ' + r.ro.ord + '번' : '조 미편성'}</span><h2>${esc(r.p.name)} ${idTag(r.p.dept || r.p.sid4 ? r.p : r.ro)}</h2><p class="lead">${esc(w.status)} · 마지막 저장 ${esc(fmt(w.updated_at))}</p></div></section>
 ${len(w.note) ? `<div class="notice a">💬 <b>교수자에게 한 마디</b> <span class="hint">${esc(fmt(w.note_at))}</span><br>${br(w.note)}</div>` : ''}
  <div class="row" style="justify-content:flex-end;margin:-4px 0 10px"><button class="btn s" onclick="resetPw('${r.p.id}','${esc(r.p.name)}')">🔑 이 학생 비밀번호 초기화</button></div><div id="pwbox"></div>
  <div class="card"><h3>① 요약문</h3>${len(w.summary) ? `<div class="sumbox">${br(w.summary)}</div><p class="hint">${w.summary.length.toLocaleString()}자 · ${esc(fmt(w.summary_at))}</p>` : '<p class="hint">(비어 있음)</p>'}</div>
@@ -711,26 +735,26 @@ function timerPage() {
 
 async function absToggle(g, o, v) { try { await API.setRoster(UI.tclass, g, o, { absent: v }); await loadTeacher(); render() } catch (e) { toast('바꾸지 못했습니다: ' + e.message) } }
 async function resetPw(id, name) {
- if (!confirm(name + ' 학생의 비밀번호를 임시 비밀번호로 바꿀까요?')) return; const pw = 'hl' + String(Math.floor(100000 + Math.random() * 900000));
+ if (!await ask(name + ' 학생의 비밀번호를 임시 비밀번호로 바꿀까요?')) return; const pw = 'hl' + String(Math.floor(100000 + Math.random() * 900000));
  try { await API.resetPw(id, pw); $('#pwbox').innerHTML = `<div class="notice i">임시 비밀번호: <b style="font-size:22px;letter-spacing:.05em">${pw}</b><br>학생에게 알려 주세요. 이 화면을 벗어나면 다시 볼 수 없습니다.${LIVE ? '' : '<br>(체험 모드라 실제로 바뀌지는 않습니다)'}</div>` } catch (e) { toast('초기화 실패: ' + e.message) }
 }
 /* 조 편성: 한 줄에 한 조, 화살표 순서대로 이름 */
 function rosterPage() {
  const L = TD.roster.slice().sort((a, b) => a.grp - b.grp || a.ord - b.ord), G = {}; L.forEach(r => (G[r.grp] = G[r.grp] || []).push(r));
- const txt = Object.keys(G).map(k => G[k].map(r => r.name + (r.dept ? `(${r.dept})` : '')).join(', ')).join('\n');
+ const txt = Object.keys(G).map(k => G[k].map(r => r.name + (idTxt(r) ? `(${[r.dept, r.sid4].filter(Boolean).join(', ')})` : '')).join(', ')).join('\n');
  const linked = id => TD.profiles.find(p => p.id === id);
  return `<section class="hero"><div class="htext"><span class="hstep">교수자</span><h2>👥 조 편성</h2><p class="lead">한 줄에 한 조씩, 화살표 순서대로 이름을 씁니다. 각 학생은 같은 조에서 <b>바로 다음 사람</b>의 원문을 검토하고, 조의 마지막 사람은 첫 사람을 검토합니다.</p></div></section>
  <div class="card"><h3>${esc((CLASSES.find(c => c.code === UI.tclass) || {}).name || UI.tclass || '')} 조 편성</h3>
- <textarea class="t" id="rosterIn" rows="10" placeholder="김가나(기계공학과), 이다라(컴퓨터공학과), 박마바(건축공학과), 최사아(전기전자공학과), 정자차(인공지능학과)\n한카타(토목공학과), …">${esc(txt)}</textarea>
- <p class="hint">이름은 쉼표(,)로 구분하고, 학과는 이름 뒤 괄호에 씁니다. 예: 김가나(기계공학과). 학생이 가입할 때 쓴 이름과 같으면 계정이 자동으로 연결됩니다. 저장하면 이 분반의 조 편성과 결석 표시가 새로 바뀝니다.</p>
+ <textarea class="t" id="rosterIn" rows="10" placeholder="김가나(기계자동차공학과, 20261234), 이다라(컴퓨터공학과, 20265678), 박마바(건축학과, 20260011), …\n한카타(전기전자공학과, 20262468), …">${esc(txt)}</textarea>
+ <p class="hint">이름은 쉼표(,)로 구분하고, 이름 뒤 괄호에 <b>학과와 학번</b>을 씁니다. 예: 김가나(기계자동차공학과, 20261234). <b>학번은 끝 4자리만 저장</b>되고 화면에는 ‘…1234’처럼 보여 <b>동명이인</b>을 가릴 수 있습니다. 학생이 가입할 때 쓴 이름·학번 끝 4자리가 같으면 계정이 자동으로 연결됩니다. 저장하면 이 분반의 조 편성과 결석 표시가 새로 바뀝니다.</p>
  <div class="row"><button class="btn p" onclick="rosterSave()">💾 조 편성 저장</button></div></div>
- ${Object.keys(G).length ? `<div class="card"><h3>지금 조 편성</h3>${Object.keys(G).map(k => `<div class="rgrp"><b>${k}조</b> ${G[k].map(r => `<span class="rname ${r.absent ? 'abs' : ''} ${r.student && linked(r.student) ? '' : 'nolink'}" title="${r.student && linked(r.student) ? '가입함' : '아직 가입 안 함'}">${esc(r.name)}${r.dept ? `<small>(${esc(r.dept)})</small>` : ''}${r.absent ? ' (결석)' : ''}${r.student && linked(r.student) ? '' : ' ⚠'}</span>`).join('<span class="oarr">→</span>')}</div>`).join('')}
+ ${Object.keys(G).length ? `<div class="card"><h3>지금 조 편성</h3>${Object.keys(G).map(k => `<div class="rgrp"><b>${k}조</b> ${G[k].map(r => `<span class="rname ${r.absent ? 'abs' : ''} ${r.student && linked(r.student) ? '' : 'nolink'}" title="${r.student && linked(r.student) ? '가입함' : '아직 가입 안 함'}">${esc(r.name)}${idTag(r)}${r.absent ? ' (결석)' : ''}${r.student && linked(r.student) ? '' : ' ⚠'}</span>`).join('<span class="oarr">→</span>')}</div>`).join('')}
   <p class="hint">⚠ 표시는 아직 가입하지 않았거나 가입 이름이 다른 학생입니다. 이름을 고쳐 다시 저장하면 연결됩니다.</p>
-  ${TD.profiles.filter(p => !TD.roster.some(r => r.student === p.id)).length ? `<p class="hint">가입했지만 조에 없는 학생: ${TD.profiles.filter(p => !TD.roster.some(r => r.student === p.id)).map(p => esc(p.name)).join(', ')}</p>` : ''}</div>` : ''}`;
+  ${TD.profiles.filter(p => !TD.roster.some(r => r.student === p.id)).length ? `<p class="hint">가입했지만 조에 없는 학생: ${TD.profiles.filter(p => !TD.roster.some(r => r.student === p.id)).map(p => esc(p.name) + (idTxt(p) ? ` (${esc(idTxt(p))})` : '')).join(', ')}</p>` : ''}</div>` : ''}`;
 }
 async function rosterSave() {
- const groups = ($('#rosterIn').value || '').split('\n').map(l => l.split(/[,，、]/).map(x => x.trim()).filter(Boolean)).filter(g => g.length);
- if (!confirm(`${groups.length}개 조, ${groups.flat().length}명으로 저장할까요?`)) return;
+ const groups = ($('#rosterIn').value || '').split('\n').map(l => l.split(/[,，、](?![^(（]*[)）])/).map(x => x.trim()).filter(Boolean)).filter(g => g.length);
+ if (!await ask(`${groups.length}개 조, ${groups.flat().length}명으로 저장할까요?`)) return;
  try { await API.saveRoster(UI.tclass, groups, TD.profiles); clr('rosterIn'); await loadTeacher(); render(); toast('조 편성을 저장했습니다.') } catch (e) { toast('저장하지 못했습니다: ' + e.message) }
 }
 /* 원문(초고) 올리기: 파일 이름에 학생 이름이 있으면 자동으로 짝지음 */
@@ -755,7 +779,7 @@ async function dqSave() {
  for (const x of Q) { const ro = TD.roster.find(r => nm(r.name) === nm(x.name)), pr = TD.profiles.find(p => nm(p.name) === nm(x.name)); try { await API.addDraft({ class_code: UI.tclass, owner_name: x.name, student: (ro && ro.student) || (pr && pr.id) || null, title: x.file.replace(/\.[^.]+$/, ''), body: x.text, file_name: x.file }); n++ } catch (e) { toast(x.file + ': ' + e.message) } }
  UI.dq = (UI.dq || []).filter(x => x.err || !x.name); UI.dlist = await API.listDrafts(UI.tclass); render(); toast(n + '개를 올렸습니다.');
 }
-async function draftDel(id) { if (!confirm('이 원문을 삭제할까요?')) return; await API.delDraft(id); UI.dlist = await API.listDrafts(UI.tclass); render() }
+async function draftDel(id) { if (!await ask('이 원문을 삭제할까요?')) return; await API.delDraft(id); UI.dlist = await API.listDrafts(UI.tclass); render() }
 /* 분반과 수업 참여 코드 */
 function classesPage() {
  return `<section class="hero"><div class="htext"><span class="hstep">교수자</span><h2>🔑 분반 · 수업 참여 코드</h2><p class="lead">학생은 가입할 때 이 코드를 넣어 분반에 들어옵니다. 코드는 칠판이나 슬라이드로 알려 주세요.</p></div></section>
@@ -852,12 +876,14 @@ function fbTable(w, recv, nm) {
  </table></div>`;
 }
 
-function noteSend(cancel) {
+async function noteSend(cancel) {
  const v = cancel ? '' : (($('#noteT') || {}).value || '').trim();
  if (!cancel && !v) return toast('보낼 내용을 쓰세요.');
- if (!cancel && !confirm(`이대로 교수자에게 보낼까요?\n\n“${v.length > 200 ? v.slice(0, 200) + '…' : v}”\n\n보낸 뒤에도 고치거나 삭제할 수 있습니다.`)) return;
- if (cancel && !confirm('교수자에게 보낸 말을 삭제할까요?\n삭제하면 교수자 화면에서도 보이지 않습니다.')) return;
- W.note = v; W.note_at = v ? new Date().toISOString() : null; clr('noteT'); save('note', 'note_at'); render(); toast(v ? '✅ 교수자에게 보냈습니다. 고치거나 삭제할 수 있습니다.' : '🗑 삭제했습니다. 교수자에게 보이지 않습니다.');
+ if (!cancel && !await ask(`이대로 교수자에게 보낼까요?\n\n“${v.length > 200 ? v.slice(0, 200) + '…' : v}”\n\n보낸 뒤에도 고치거나 삭제할 수 있습니다.`, '보내기', '취소')) return;
+ if (cancel && !await ask('교수자에게 보낸 말을 삭제할까요?\n삭제하면 교수자 화면에서도 보이지 않습니다.', '삭제', '취소')) return;
+ W.note = v; W.note_at = v ? new Date().toISOString() : null; clr('noteT'); UI.noteSave = 'saving'; save('note', 'note_at'); render();
+ await flush(); UI.noteSave = FAIL ? 'fail' : 'ok'; render();
+ toast(FAIL ? '⚠ 아직 교수자에게 전달되지 않았습니다. 인터넷 연결을 확인하세요.' : v ? '✅ 교수자에게 보냈습니다. 고치거나 삭제할 수 있습니다.' : '🗑 삭제했습니다. 교수자에게 보이지 않습니다.');
 }
 
 /* 교수자: 전체 조 한눈에 — 조마다 화살표 순서, 누가 누구를 검토하는지, 단계별 진행 */
@@ -876,16 +902,16 @@ function groupsPage() {
  <div class="ggrid">${keys.map(k => { const M = G[k], act = M.filter(r => r.student && !r.absent && pf(r.student)); const prog = M.length ? Math.round(M.reduce((a, r) => { const p = pf(r.student); if (!p || r.absent) return a; const x = stRow(p); return a + [len(x.w.summary), x.gv.length, (x.w.notes || []).length, x.w.plan && x.w.plan.done].filter(Boolean).length / 4 }, 0) / Math.max(1, act.length) * 100) : 0;
   return `<div class="gcard"><div class="gh"><b>${k}조</b><span>${M.length}명${M.some(r => r.absent) ? ` · 결석 ${M.filter(r => r.absent).length}` : ''}</span><span class="gbar"><i style="width:${prog}%"></i></span><em>${prog}%</em></div>
    ${M.map(r => { const p = pf(r.student), i = act.indexOf(r), tgt = i >= 0 && act.length > 1 ? act[(i + 1) % act.length] : null;
-    return `<div class="gm ${r.absent ? 'abs' : ''}"><div class="gmh"><span class="gord">${r.ord}</span>${p ? `<a href="#" onclick="openView('${p.id}');return false">${esc(r.name)}</a>` : `<span>${esc(r.name)}</span>`}${tgt ? `<span class="garr">→ ${esc(tgt.name)}</span>` : r.absent ? '<span class="garr">결석</span>' : ''}<button class="mini ${r.absent ? 'on' : ''}" onclick="absToggle(${r.grp},${r.ord},${!r.absent})">${r.absent ? '결석' : '출석'}</button></div>${dots(r)}</div>` }).join('')}</div>` }).join('')}</div>`;
+    return `<div class="gm ${r.absent ? 'abs' : ''}"><div class="gmh"><span class="gord">${r.ord}</span>${p ? `<a href="#" onclick="openView('${p.id}');return false">${esc(r.name)}</a>${idTag(r)}` : `<span>${esc(r.name)}${idTag(r)}</span>`}${tgt ? `<span class="garr">→ ${esc(tgt.name)}</span>` : r.absent ? '<span class="garr">결석</span>' : ''}<button class="mini ${r.absent ? 'on' : ''}" onclick="absToggle(${r.grp},${r.ord},${!r.absent})">${r.absent ? '결석' : '출석'}</button></div>${dots(r)}</div>` }).join('')}</div>` }).join('')}</div>`;
 }
 
 function rosterTable() {
  const L = CROSTER; if (!L.length) return '';
  const G = {}; L.forEach(r => (G[r.grp] = G[r.grp] || []).push(r));
- const myG = (GROUP[0] || {}).grp, nm = r => `${esc(r.name)}${r.dept ? `<small>(${esc(r.dept)})</small>` : ''}`;
+ const myG = (GROUP[0] || {}).grp, nm = r => `${esc(r.name)}${idTag(r)}`;
  return `<div class="card"><h3>👥 조 편성표 <span class="hint">${L.length}명 · ${Object.keys(G).length}개 조</span></h3>
  <p class="hint">화살표(→) 방향으로 <b>앞 사람이 뒤 사람의 원문을 검토</b>해 피드백합니다. 각 조의 <b>마지막 사람은 다시 첫 사람</b>에게 피드백합니다(점선 칸). <b>피드백할 사람이 결석하면 그다음 사람</b>에게 피드백합니다. 결석은 교수자가 표시하며, 표시하면 지정 동료가 자동으로 바뀝니다.</p>
- <div class="rtab">${Object.keys(G).map(k => { const M = G[k]; return `<div class="rrow ${+k === myG ? 'mine' : ''}"><b class="rg">${k}조${+k === myG ? '<i>우리 조</i>' : ''}</b><div class="rchain">${M.map((r, i) => `<span class="rp ${r.absent ? 'abs' : ''} ${GROUP.some(g => g.student === ME.id && g.name === r.name) ? 'me' : ''} ${TARGET && TARGET.name === r.name && +k === myG ? 'tg' : ''}">${nm(r)}</span>${i < M.length - 1 ? '<span class="ra">→</span>' : ''}`).join('')}<span class="ra">→</span><span class="rp ghost" title="마지막 사람은 첫 사람에게 피드백">${esc(M[0].name)}<em>다시 첫 사람</em></span></div>${(() => { const A = M.filter(r => !r.absent); return M.some(r => r.absent) && A.length > 1 ? `<div class="rtoday">결석: ${M.filter(r => r.absent).map(r => esc(r.name)).join(', ')} → <b>오늘 피드백 순서</b> ${A.map(r => esc(r.name)).join(' → ')} → ${esc(A[0].name)}(다시 첫 사람)</div>` : '' })()}</div>` }).join('')}</div>
+ <div class="rtab">${Object.keys(G).map(k => { const M = G[k]; return `<div class="rrow ${+k === myG ? 'mine' : ''}"><b class="rg">${k}조${+k === myG ? '<i>우리 조</i>' : ''}</b><div class="rchain">${M.map((r, i) => `<span class="rp ${r.absent ? 'abs' : ''} ${+k === myG && GROUP.some(g => g.student === ME.id && g.ord === r.ord) ? 'me' : ''} ${TARGET && +k === myG && (TARGET.ord != null ? TARGET.ord === r.ord : TARGET.name === r.name) ? 'tg' : ''}">${nm(r)}</span>${i < M.length - 1 ? '<span class="ra">→</span>' : ''}`).join('')}<span class="ra">→</span><span class="rp ghost" title="마지막 사람은 첫 사람에게 피드백">${esc(M[0].name)}<em>다시 첫 사람</em></span></div>${(() => { const A = M.filter(r => !r.absent); return M.some(r => r.absent) && A.length > 1 ? `<div class="rtoday">결석: ${M.filter(r => r.absent).map(r => esc(r.name)).join(', ')} → <b>오늘 피드백 순서</b> ${A.map(r => esc(r.name)).join(' → ')} → ${esc(A[0].name)}(다시 첫 사람)</div>` : '' })()}</div>` }).join('')}</div>
  ${TARGET ? `<p class="hint" style="margin-top:8px">🟦 <b>나</b> · 🟨 <b>내가 피드백할 지정 동료(${esc(TARGET.name)})</b></p>` : ''}</div>`;
 }
 
@@ -900,7 +926,7 @@ window.addEventListener('popstate', e => {
 });
 function histInit() { try { history.replaceState(ME && ME.role === 'teacher' ? { tp: UI.tpage } : { st: UI.step }, '', location.search ? location.pathname + location.search : location.pathname) } catch (e) { } }
 
-function myDept() { const r = (CROSTER || []).find(x => x.name === (ME && ME.name)); return (r && r.dept) || '학과' }
+function myDept() { if (ME && ME.dept) return ME.dept; const L = (CROSTER || []).filter(x => x.name === (ME && ME.name)), r = L.find(x => ME.sid4 && x.sid4 === ME.sid4) || (L.length === 1 ? L[0] : null); return (r && r.dept) || '학과' }
 function fnames() { const d = myDept(), n = (ME && ME.name) || '이름', t = (TARGET && TARGET.name) || '동료이름';
  return [['요약문', `요약문_${d}_학번_${n}`], ['보고서 초고(원문)', `보고서 초고_${d}_학번_${n}`], ['지정 동료 피드백', `${t} 피드백_${d}_학번_${n}`]] }
 function fnameBox() { return `<div class="fnbox"><b>📁 파일 이름은 이렇게 붙이세요</b><table class="tb fnt">${fnames().map(([k, v]) => `<tr><td>${k}</td><td><code>${esc(v)}</code></td></tr>`).join('')}</table><p class="hint" style="margin:4px 0 0">학과·학번·이름은 <b>내 것</b>을 씁니다. 피드백 파일 앞의 이름은 <b>피드백한 지정 동료의 이름</b>입니다. 예: <code>김하늘 피드백_기계공학과_20261234_이서연</code></p></div>` }
