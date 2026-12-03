@@ -523,7 +523,8 @@ function v6() {
   <div class="card toteach"><h3>💬 교수자에게 한 마디 <span class="hint">(선택 · 교수자만 봅니다 · 다른 학생에게 보이지 않습니다)</span></h3>
   <p class="hint">수업 중에 <b>문제가 생겼다면</b> 알려 주세요. 예: 로그인·비밀번호가 안 됨, 요약문이나 검토 글이 안 올라감, 화면이 멈추거나 저장이 안 됨, 조원이 결석해 피드백을 못 받음, 시간이 모자람, AI가 이상하게 답함. <b>무엇이 · 언제 · 어떻게</b> 됐는지 쓰면 도와드리기 쉽습니다.</p>
   <textarea class="t" id="noteT" rows="4" placeholder="예: 조 모임 때 지정 동료가 결석해서 검토 글을 못 받았어요.">${esc(W.note || '')}</textarea>
-  <div class="row" style="margin-top:8px"><button class="btn p" onclick="noteSend()">${W.note_at ? '고쳐서 다시 보내기' : '교수자에게 보내기'}</button>${W.note_at ? `<button class="btn" onclick="noteSend(true)">보낸 말 취소</button><span class="hint">보냄: ${esc(fmt(W.note_at))}</span>` : ''}</div></div>`;
+  <div class="row" style="margin-top:8px"><button class="btn p" onclick="noteSend()">${W.note_at ? '고쳐서 다시 보내기' : '교수자에게 보내기'}</button>${W.note_at ? `<button class="btn" onclick="noteSend(true)">🗑 삭제</button>` : ''}</div>
+  ${W.note_at ? `<div class="substat good" style="margin-top:8px">✅ <b>교수자에게 보냈습니다.</b> ${esc(fmt(W.note_at))} · 교수자 화면에 보입니다. 삭제하면 교수자에게 보이지 않습니다.</div>` : ''}</div>`;
 }
 async function planSubmit() {
  const p = W.plan, st = v => len(v) ? '작성함' : '비어 있음';
@@ -755,8 +756,10 @@ function fbTable(w, recv, nm) {
 
 function noteSend(cancel) {
  const v = cancel ? '' : (($('#noteT') || {}).value || '').trim();
- if (!cancel && !v) return toast('보낼 내용을 쓰세요.'); if (cancel && !confirm('교수자에게 보낸 말을 취소할까요?')) return;
- W.note = v; W.note_at = v ? new Date().toISOString() : null; clr('noteT'); save('note', 'note_at'); render(); toast(v ? '교수자에게 보냈습니다. 고치거나 취소할 수 있습니다.' : '보낸 말을 취소했습니다.');
+ if (!cancel && !v) return toast('보낼 내용을 쓰세요.');
+ if (!cancel && !confirm(`이대로 교수자에게 보낼까요?\n\n“${v.length > 200 ? v.slice(0, 200) + '…' : v}”\n\n보낸 뒤에도 고치거나 삭제할 수 있습니다.`)) return;
+ if (cancel && !confirm('교수자에게 보낸 말을 삭제할까요?\n삭제하면 교수자 화면에서도 보이지 않습니다.')) return;
+ W.note = v; W.note_at = v ? new Date().toISOString() : null; clr('noteT'); save('note', 'note_at'); render(); toast(v ? '✅ 교수자에게 보냈습니다. 고치거나 삭제할 수 있습니다.' : '🗑 삭제했습니다. 교수자에게 보이지 않습니다.');
 }
 
 /* 교수자: 전체 조 한눈에 — 조마다 화살표 순서, 누가 누구를 검토하는지, 단계별 진행 */
