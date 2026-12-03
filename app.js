@@ -274,13 +274,13 @@ async function doSignup() {
 async function logout() { await flush(); if (LIVE) await db.auth.signOut(); location.reload() }
 async function afterLogin() {
  drawWho();
- if (ME.role === 'teacher') { CLASSES = await API.classes(); UI.tclass = UI.tclass || (CLASSES[0] && CLASSES[0].code); await loadTeacher(); return render() }
+ if (ME.role === 'teacher') { CLASSES = await API.classes(); UI.tclass = UI.tclass || (CLASSES[0] && CLASSES[0].code); await loadTeacher(); histInit(); return render() }
  let row = null, err = null; try { row = await API.work(ME.id) } catch (e) { err = e }
  W = Object.assign(blankWork(), row || {});
  if (err) { FAIL = 1; warn(err) }
  offerBackup();
  try { UI.step = +(localStorage.getItem('lw-simple-step-' + ME.id) || 0) } catch (e) { }
- await loadPeers(); CROSTER = (await API.classRoster()) || []; await loadTimer(); if (UI.step === 4) { const L = await API.groupSummaries(); GSUM = L || []; UI.gsumMissing = L === null } render();
+ await loadPeers(); histInit(); CROSTER = (await API.classRoster()) || []; await loadTimer(); if (UI.step === 4) { const L = await API.groupSummaries(); GSUM = L || []; UI.gsumMissing = L === null } render();
  setInterval(loadTimer, 20000); setInterval(ctPaint, 1000);
 }
 function drawWho() {
@@ -300,8 +300,9 @@ const nameOf = id => { const g = GROUP.find(x => x.student === id); if (g) retur
 /* ================= 화면 그리기 ================= */
 const STASH = {}; // 아직 ‘추가·올리기’를 누르지 않은 글: 다른 단계에 다녀와도 남아 있음
 function stash() { typedInputs().forEach(e => STASH[e.id] = e.value) }
-function go(i) {
+function go(i, fromHist) {
  stash();
+ if (!fromHist && i !== UI.step) try { history.pushState({ st: i }, '', '#' + i) } catch (e) { }
  if (i === 4) loadGSum();
  UI.step = i; try { localStorage.setItem('lw-simple-step-' + ME.id, i) } catch (e) { } closeModal(); render(); scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -557,7 +558,7 @@ async function ctSave(cols) { try { await API.setTimer(UI.tclass, cols); PLAN = 
 
 /* ================= 교수자 ================= */
 async function loadTeacher() { try { TD = await API.teacherAll(UI.tclass); TD.missing = false } catch (e) { TD = { profiles: [], roster: [], work: [], reviews: [], ratings: [], missing: e.message } } await loadTimer() }
-async function tgo(p) { UI.tpage = p; UI.view = null; await loadTeacher(); if (p === 'drafts') UI.dlist = await API.listDrafts(UI.tclass); render() }
+async function tgo(p, fromHist) { if (!fromHist && (p !== UI.tpage || UI.view)) try { history.pushState({ tp: p }, '', '#' + p) } catch (e) { } UI.tpage = p; UI.view = null; await loadTeacher(); if (p === 'drafts') UI.dlist = await API.listDrafts(UI.tclass); render() }
 async function tclass(c) { UI.tclass = c; UI.view = null; await loadTeacher(); if (UI.tpage === 'drafts') UI.dlist = await API.listDrafts(c); render() }
 function renderTeacher() {
  $('#flow').innerHTML = `<div class="sflow"><span class="sgrp">교수자</span>${[['dash', '★', '학생 현황'], ['groups', '🧩', '조 한눈에'], ['roster', '👥', '조 편성'], ['drafts', '📄', '원문 올리기'], ['classes', '🔑', '분반·코드'], ['timer', '⏱', '수업 타이머']].map(([k, i, t]) => `<button class="sstep ${UI.tpage === k ? 'on' : ''}" onclick="tgo('${k}')"><i>${i}</i><span><b>${t}</b></span></button>`).join('')}
@@ -577,10 +578,10 @@ function dashPage() {
  const ok = v => v ? '<span class="ok">✓</span>' : '<span class="no">·</span>';
  const cnt = f => rows.filter(f).length;
  return `<section class="hero"><div class="htext"><span class="hstep">교수자</span><h2>학생 현황</h2><p class="lead">이름을 누르면 그 학생의 요약문, AI 판단, 검토 글, 조 모임 기록, 수용 여부, 도움 평가, 수정 계획을 모두 볼 수 있습니다.</p></div></section>
-${rows.some(r => len(r.w.note)) ? `<div class="card tnotes"><h3>💬 학생이 교수자에게 남긴 말 · ${rows.filter(r => len(r.w.note)).length}명</h3>${rows.filter(r => len(r.w.note)).sort((a, b) => String(b.w.note_at || '').localeCompare(String(a.w.note_at || ''))).map(r => `<div class="tnote"><div class="row" style="justify-content:space-between"><a href="#" onclick="UI.view='${r.p.id}';render();return false"><b>${esc(r.p.name)}</b></a><span class="hint">${esc(fmt(r.w.note_at))}</span></div><div>${br(r.w.note)}</div></div>`).join('')}</div>` : ''}
+${rows.some(r => len(r.w.note)) ? `<div class="card tnotes"><h3>💬 학생이 교수자에게 남긴 말 · ${rows.filter(r => len(r.w.note)).length}명</h3>${rows.filter(r => len(r.w.note)).sort((a, b) => String(b.w.note_at || '').localeCompare(String(a.w.note_at || ''))).map(r => `<div class="tnote"><div class="row" style="justify-content:space-between"><a href="#" onclick="openView('${r.p.id}');return false"><b>${esc(r.p.name)}</b></a><span class="hint">${esc(fmt(r.w.note_at))}</span></div><div>${br(r.w.note)}</div></div>`).join('')}</div>` : ''}
  <div class="stats"><div class="stat"><b>${cnt(r => len(r.w.summary))}/${rows.length}</b>요약문 올림</div><div class="stat"><b>${cnt(r => r.ai.length)}</b>AI 지적 정리</div><div class="stat"><b>${cnt(r => r.gv.length)}</b>검토 글 올림</div><div class="stat"><b>${cnt(r => (r.w.notes || []).length)}</b>조 모임 기록</div><div class="stat"><b>${cnt(r => r.w.plan && r.w.plan.done)}</b>수정 계획 제출</div></div>
  <div class="card" style="overflow:auto"><table class="tb dash"><tr><th>조</th><th>이름</th><th>요약문</th><th>AI 지적·판단</th><th>검토 글 줌</th><th>검토 글 받음</th><th>조 모임 기록</th><th>수용 판단</th><th>도움 평가 함</th><th>받은 도움도</th><th>수정 계획</th></tr>
- ${rows.map(r => `<tr class="${r.ro && r.ro.absent ? 'abs' : ''}"><td>${r.ro ? r.ro.grp + '-' + r.ro.ord : '-'}</td><td><a href="#" onclick="UI.view='${r.p.id}';render();return false">${esc(r.p.name)}</a>${r.ro ? ` <button class="mini ${r.ro.absent ? 'on' : ''}" onclick="absToggle(${r.ro.grp},${r.ro.ord},${!r.ro.absent})">${r.ro.absent ? '결석' : '출석'}</button>` : ''}</td>
+ ${rows.map(r => `<tr class="${r.ro && r.ro.absent ? 'abs' : ''}"><td>${r.ro ? r.ro.grp + '-' + r.ro.ord : '-'}</td><td><a href="#" onclick="openView('${r.p.id}');return false">${esc(r.p.name)}</a>${r.ro ? ` <button class="mini ${r.ro.absent ? 'on' : ''}" onclick="absToggle(${r.ro.grp},${r.ro.ord},${!r.ro.absent})">${r.ro.absent ? '결석' : '출석'}</button>` : ''}</td>
   <td>${ok(len(r.w.summary))}</td><td>${r.ai.length ? `${r.ai.filter(x => x.v).length}/${r.ai.length}` : ok(0)}</td><td>${ok(r.gv.length)}</td><td>${ok(r.rc.length)}</td><td>${(r.w.notes || []).length || ok(0)}</td><td>${r.peerN || ok(0)}</td><td>${r.rt.length || ok(0)}</td>
   <td>${r.got.length ? (r.got.reduce((a, x) => a + x.score, 0) / r.got.length).toFixed(1) + ` (${r.got.length})` : '-'}</td><td>${ok(r.w.plan && r.w.plan.done)}</td></tr>`).join('')}</table>
  ${rows.length ? '' : '<p class="hint">이 분반에 가입한 학생이 없습니다.</p>'}<p class="hint">‘출석/결석’을 누르면 바로 바뀝니다. 결석한 학생은 조 순서와 지정 동료에서 빠지고, 화살표가 다음 사람으로 넘어갑니다. 조 편성은 ‘👥 조 편성’에서 바꿉니다.</p></div>`;
@@ -589,7 +590,7 @@ function studentPage(id) {
  const r = stRow(TD.profiles.find(p => p.id === id)), w = Object.assign(blankWork(), r.w), nm = x => { const p = TD.profiles.find(q => q.id === x); return p ? p.name : '동료' };
  const items = []; r.rc.forEach(v => items.push({ key: 'rev:' + v.reviewer, who: nm(v.reviewer), label: '지정 동료 검토 글', html: revHTML(v) })); (w.notes || []).forEach(n => items.push({ key: 'note:' + n.id, who: n.whoName, label: '조 모임에서 들은 말', html: br(n.text) }));
  const tb = (L, who) => L.length ? `<table class="tb"><tr><th>${who}</th><th>종류</th><th>점수</th><th>이유</th></tr>${L.map(x => `<tr><td>${esc(nm(who === '평가한 학생' ? x.rater : x.giver))}</td><td>${x.kind === 'review' ? '검토 글' : '조 모임 말'}</td><td><b>${x.score}</b> ${(HELP.find(h => h[0] === x.score) || [, ''])[1]}</td><td>${esc(x.note || '')}</td></tr>`).join('')}</table>` : '<p class="hint">없음</p>';
- return `<div class="row" style="margin-bottom:8px"><button class="btn s" onclick="UI.view=null;render()">← 학생 현황</button></div>
+ return `<div class="row" style="margin-bottom:8px"><button class="btn s" onclick="history.length>1?history.back():(UI.view=null,render())">← 뒤로</button></div>
  <section class="hero"><div class="htext"><span class="hstep">교수자 · ${r.ro ? r.ro.grp + '조 ' + r.ro.ord + '번' : '조 미편성'}</span><h2>${esc(r.p.name)}</h2><p class="lead">${esc(w.status)} · 마지막 저장 ${esc(fmt(w.updated_at))}</p></div></section>
 ${len(w.note) ? `<div class="notice a">💬 <b>교수자에게 한 마디</b> <span class="hint">${esc(fmt(w.note_at))}</span><br>${br(w.note)}</div>` : ''}
  <div class="row" style="justify-content:flex-end;margin:-4px 0 10px"><button class="btn s" onclick="resetPw('${r.p.id}','${esc(r.p.name)}')">🔑 이 학생 비밀번호 초기화</button></div><div id="pwbox"></div>
@@ -778,7 +779,7 @@ function groupsPage() {
  <div class="ggrid">${keys.map(k => { const M = G[k], act = M.filter(r => r.student && !r.absent && pf(r.student)); const prog = M.length ? Math.round(M.reduce((a, r) => { const p = pf(r.student); if (!p || r.absent) return a; const x = stRow(p); return a + [len(x.w.summary), x.gv.length, (x.w.notes || []).length, x.w.plan && x.w.plan.done].filter(Boolean).length / 4 }, 0) / Math.max(1, act.length) * 100) : 0;
   return `<div class="gcard"><div class="gh"><b>${k}조</b><span>${M.length}명${M.some(r => r.absent) ? ` · 결석 ${M.filter(r => r.absent).length}` : ''}</span><span class="gbar"><i style="width:${prog}%"></i></span><em>${prog}%</em></div>
    ${M.map(r => { const p = pf(r.student), i = act.indexOf(r), tgt = i >= 0 && act.length > 1 ? act[(i + 1) % act.length] : null;
-    return `<div class="gm ${r.absent ? 'abs' : ''}"><div class="gmh"><span class="gord">${r.ord}</span>${p ? `<a href="#" onclick="UI.tpage='dash';UI.view='${p.id}';render();return false">${esc(r.name)}</a>` : `<span>${esc(r.name)}</span>`}${tgt ? `<span class="garr">→ ${esc(tgt.name)}</span>` : r.absent ? '<span class="garr">결석</span>' : ''}<button class="mini ${r.absent ? 'on' : ''}" onclick="absToggle(${r.grp},${r.ord},${!r.absent})">${r.absent ? '결석' : '출석'}</button></div>${dots(r)}</div>` }).join('')}</div>` }).join('')}</div>`;
+    return `<div class="gm ${r.absent ? 'abs' : ''}"><div class="gmh"><span class="gord">${r.ord}</span>${p ? `<a href="#" onclick="openView('${p.id}');return false">${esc(r.name)}</a>` : `<span>${esc(r.name)}</span>`}${tgt ? `<span class="garr">→ ${esc(tgt.name)}</span>` : r.absent ? '<span class="garr">결석</span>' : ''}<button class="mini ${r.absent ? 'on' : ''}" onclick="absToggle(${r.grp},${r.ord},${!r.absent})">${r.absent ? '결석' : '출석'}</button></div>${dots(r)}</div>` }).join('')}</div>` }).join('')}</div>`;
 }
 
 function rosterTable() {
@@ -790,5 +791,16 @@ function rosterTable() {
  <div class="rtab">${Object.keys(G).map(k => { const M = G[k]; return `<div class="rrow ${+k === myG ? 'mine' : ''}"><b class="rg">${k}조${+k === myG ? '<i>우리 조</i>' : ''}</b><div class="rchain">${M.map((r, i) => `<span class="rp ${r.absent ? 'abs' : ''} ${GROUP.some(g => g.student === ME.id && g.name === r.name) ? 'me' : ''} ${TARGET && TARGET.name === r.name && +k === myG ? 'tg' : ''}">${nm(r)}</span>${i < M.length - 1 ? '<span class="ra">→</span>' : ''}`).join('')}<span class="rback" title="마지막 사람은 첫 사람에게">↩ ${esc(M[0].name)}</span></div>${(() => { const A = M.filter(r => !r.absent); return M.some(r => r.absent) && A.length > 1 ? `<div class="rtoday">결석: ${M.filter(r => r.absent).map(r => esc(r.name)).join(', ')} → <b>오늘 피드백 순서</b> ${A.map(r => esc(r.name)).join(' → ')} ↩ ${esc(A[0].name)}</div>` : '' })()}</div>` }).join('')}</div>
  ${TARGET ? `<p class="hint" style="margin-top:8px">🟦 <b>나</b> · 🟨 <b>내가 피드백할 지정 동료(${esc(TARGET.name)})</b></p>` : ''}</div>`;
 }
+
+// 휴대폰 '뒤로' 버튼: 앞 단계(교수자는 앞 화면)로 돌아감
+function openView(id) { try { history.pushState({ tp: UI.tpage, v: id }, '', '#rec') } catch (e) { } UI.view = id; render(); scrollTo(0, 0) }
+window.addEventListener('popstate', e => {
+ const st = e.state || {};
+ if ($('#aimodal')) { closeModal(); return }
+ if (!ME) return;
+ if (ME.role === 'teacher') { if (st.v) { UI.view = st.v; render() } else tgo(st.tp || 'dash', true); return }
+ go(typeof st.st === 'number' ? st.st : 0, true);
+});
+function histInit() { try { history.replaceState(ME && ME.role === 'teacher' ? { tp: UI.tpage } : { st: UI.step }, '', location.search ? location.pathname + location.search : location.pathname) } catch (e) { } }
 
 boot();
