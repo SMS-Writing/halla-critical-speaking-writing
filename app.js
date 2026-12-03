@@ -131,6 +131,35 @@ const API = {
   const miss = [w, rv, rt].find(x => x.error); if (miss) throw miss.error;
   return { profiles: p.data || [], roster: ro.data || [], work: w.data || [], reviews: rv.data || [], ratings: rt.data || [] };
  },
+ async addClass(code, name) {
+  if (!LIVE) { if (DEMO.d.classes.some(c => c.code === code)) throw new Error('이미 있는 코드입니다'); DEMO.d.classes.push({ code, name }); DEMO.save(); return }
+  const r = await db.from('classes').insert({ code, name }); if (r.error) throw r.error;
+ },
+ async saveRoster(code, groups, profiles) { // groups: [[이름…], …] 화살표 순서
+  const nm = x => String(x || '').replace(/\s/g, ''), old = (TD && TD.roster || []).filter(r => r.class_code === code);
+  const rows = []; groups.forEach((g, gi) => g.forEach((name, oi) => { const prev = old.find(o => nm(o.name) === nm(name)), pr = profiles.find(p => nm(p.name) === nm(name)); rows.push({ class_code: code, grp: gi + 1, ord: oi + 1, name, student: prev && prev.student || (pr ? pr.id : null), absent: false }) }));
+  if (!LIVE) { DEMO.d.roster = DEMO.d.roster.filter(r => r.class_code !== code).concat(rows); DEMO.save(); return }
+  let r = await db.from('roster').delete().eq('class_code', code); if (r.error) throw r.error;
+  if (rows.length) { r = await db.from('roster').insert(rows); if (r.error) throw r.error }
+ },
+ async setRoster(code, grp, ord, cols) {
+  if (!LIVE) { const x = DEMO.d.roster.find(r => r.class_code === code && r.grp === grp && r.ord === ord); Object.assign(x, cols); DEMO.save(); return }
+  const r = await db.from('roster').update(cols).eq('class_code', code).eq('grp', grp).eq('ord', ord); if (r.error) throw r.error;
+ },
+ async listDrafts(code) {
+  if (!LIVE) return DEMO.d.drafts.filter(d => d.class_code === code).map(d => Object.assign({ chars: (d.body || '').length }, d)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const r = await db.from('drafts').select('id,class_code,owner_name,student,title,file_name,chars,uploaded_by,created_at').eq('class_code', code).order('created_at', { ascending: false }); return r.error ? [] : r.data;
+ },
+ async addDraft(row) {
+  row = Object.assign({ uploaded_by: ME.id, chars: row.body.length }, row);
+  if (!LIVE) { DEMO.d.drafts.push(Object.assign({ id: 'd' + uid(), created_at: new Date().toISOString() }, row)); DEMO.save(); return }
+  const r = await db.from('drafts').insert(row); if (r.error) throw r.error;
+ },
+ async delDraft(id) {
+  if (!LIVE) { DEMO.d.drafts = DEMO.d.drafts.filter(d => d.id !== id); DEMO.save(); return }
+  const r = await db.from('drafts').delete().eq('id', id); if (r.error) throw r.error;
+ },
+ async resetPw(id, pw) { if (!LIVE) return; const r = await db.rpc('teacher_reset_password', { p_uid: id, p_pw: pw }); if (r.error) throw r.error },
  async classes() {
   if (!LIVE) return DEMO.d.classes;
   const r = await db.from('classes').select('code,name').order('code'); return r.data || [];
@@ -181,19 +210,36 @@ async function boot() {
   await afterLogin();
  } catch (e) { $('#main').innerHTML = `<div class="notice w">불러오지 못했습니다: ${esc(e.message)}</div>` }
 }
-function showLogin(err) {
+function showLogin(err, tab) {
+ tab = tab || UI.atab || 'in'; UI.atab = tab;
  $('#who').innerHTML = ''; $('#flow').innerHTML = '';
  $('#main').innerHTML = `<div class="authwrap"><p class="progtag">AI 비판적 문해력 및 의사소통 역량 강화 프로그램</p><h2 style="text-align:center;margin:4px 0">요약문으로 시작하는 AI·동료 피드백 글쓰기</h2>
- <p class="hint" style="text-align:center">본편 디지털 교과서와 <b>같은 계정</b>(이메일·비밀번호)으로 로그인합니다.</p>
- <div class="card"><label class="f">이메일</label><input class="t" id="em" type="email" autocomplete="username"><label class="f">비밀번호</label><input class="t" id="pw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+ <p class="hint" style="text-align:center">한라대학교 교양과정부 〈사고와 표현〉</p>
+ <div class="atabs"><button class="${tab === 'in' ? 'on' : ''}" onclick="showLogin('', 'in')">로그인</button><button class="${tab === 'up' ? 'on' : ''}" onclick="showLogin('', 'up')">처음 가입</button></div>
+ <div class="card">${tab === 'up' ? `<label class="f">이름 (실명)</label><input class="t" id="nm" autocomplete="name">` : ''}
+ <label class="f">이메일</label><input class="t" id="em" type="email" autocomplete="username">
+ <label class="f">비밀번호${tab === 'up' ? ' (8자 이상)' : ''}</label><input class="t" id="pw" type="password" autocomplete="${tab === 'up' ? 'new-password' : 'current-password'}" onkeydown="if(event.key==='Enter')${tab === 'up' ? 'doSignup()' : 'doLogin()'}">
+ ${tab === 'up' ? `<label class="f">수업 참여 코드 (교수자가 알려 준 코드)</label><input class="t" id="cc" autocapitalize="characters">
+  <details style="margin-top:8px"><summary class="hint">교수자로 가입</summary><label class="f">교수자 코드</label><input class="t" id="tc" type="password"></details>` : ''}
  ${err ? `<div class="notice w" style="margin-top:8px">${esc(err)}</div>` : ''}
- <div class="row" style="margin-top:12px"><button class="btn p" onclick="doLogin()">로그인</button></div>
- <p class="hint" style="margin-top:10px">계정이 없거나 비밀번호를 잊었으면 <a href="https://sms-writing.github.io/Logic-Writing/">본편 홈페이지</a>에서 가입하거나 교수자에게 초기화를 요청하세요.</p></div></div>`;
+ <div class="row" style="margin-top:12px"><button class="btn p" onclick="${tab === 'up' ? 'doSignup()' : 'doLogin()'}">${tab === 'up' ? '가입하기' : '로그인'}</button></div>
+ ${tab === 'in' ? '<p class="hint" style="margin-top:10px">비밀번호를 잊었으면 교수자에게 초기화를 요청하세요.</p>' : ''}</div></div>`;
 }
 async function doLogin() {
  const { error } = await db.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
- if (error) return showLogin('로그인하지 못했습니다. 이메일과 비밀번호를 확인하세요.');
- ME = await API.me(); if (!ME) return showLogin('계정 정보를 찾지 못했습니다. 본편 홈페이지에서 먼저 가입하세요.'); await afterLogin();
+ if (error) return showLogin('로그인하지 못했습니다. 이메일과 비밀번호를 확인하세요.', 'in');
+ ME = await API.me(); if (!ME) return showLogin('가입이 끝나지 않은 계정입니다. ‘처음 가입’에서 이름과 수업 참여 코드를 넣어 주세요.', 'up'); await afterLogin();
+}
+async function doSignup() {
+ const name = ($('#nm').value || '').trim(), email = $('#em').value.trim(), pw = $('#pw').value, code = ($('#cc').value || '').trim(), tcode = (($('#tc') || {}).value || '').trim();
+ if (!name) return showLogin('이름을 입력하세요.', 'up'); if (pw.length < 8) return showLogin('비밀번호는 8자 이상으로 정하세요.', 'up'); if (!code && !tcode) return showLogin('수업 참여 코드를 입력하세요.', 'up');
+ let { data, error } = await db.auth.signUp({ email, password: pw });
+ if (error && /registered|exists/i.test(error.message)) { const r = await db.auth.signInWithPassword({ email, password: pw }); error = r.error; data = r.data }
+ if (error) return showLogin('가입하지 못했습니다: ' + error.message, 'up');
+ if (!data.session) return showLogin('가입 확인 메일을 보냈습니다. 메일의 링크를 누른 뒤 로그인하세요. (교수자가 Supabase에서 메일 확인을 끄면 바로 쓸 수 있습니다)', 'in');
+ const r = await db.rpc('join_class', { p_name: name, p_code: code, p_teacher_code: tcode || null });
+ if (r.error) return showLogin(r.error.message, 'up');
+ ME = await API.me(); await afterLogin();
 }
 async function logout() { await flush(); if (LIVE) await db.auth.signOut(); location.reload() }
 async function afterLogin() {
@@ -457,12 +503,12 @@ async function ctSave(cols) { try { await API.setTimer(UI.tclass, cols); PLAN = 
 
 /* ================= 교수자 ================= */
 async function loadTeacher() { try { TD = await API.teacherAll(UI.tclass); TD.missing = false } catch (e) { TD = { profiles: [], roster: [], work: [], reviews: [], ratings: [], missing: e.message } } await loadTimer() }
-async function tgo(p) { UI.tpage = p; UI.view = null; await loadTeacher(); render() }
-async function tclass(c) { UI.tclass = c; UI.view = null; await loadTeacher(); render() }
+async function tgo(p) { UI.tpage = p; UI.view = null; await loadTeacher(); if (p === 'drafts') UI.dlist = await API.listDrafts(UI.tclass); render() }
+async function tclass(c) { UI.tclass = c; UI.view = null; await loadTeacher(); if (UI.tpage === 'drafts') UI.dlist = await API.listDrafts(c); render() }
 function renderTeacher() {
- $('#flow').innerHTML = `<div class="sflow"><span class="sgrp">교수자</span>${[['dash', '★', '학생 현황'], ['timer', '⏱', '수업 타이머']].map(([k, i, t]) => `<button class="sstep ${UI.tpage === k ? 'on' : ''}" onclick="tgo('${k}')"><i>${i}</i><span><b>${t}</b></span></button>`).join('')}
+ $('#flow').innerHTML = `<div class="sflow"><span class="sgrp">교수자</span>${[['dash', '★', '학생 현황'], ['roster', '👥', '조 편성'], ['drafts', '📄', '원문 올리기'], ['classes', '🔑', '분반·코드'], ['timer', '⏱', '수업 타이머']].map(([k, i, t]) => `<button class="sstep ${UI.tpage === k ? 'on' : ''}" onclick="tgo('${k}')"><i>${i}</i><span><b>${t}</b></span></button>`).join('')}
  <span class="sgrp">분반</span>${CLASSES.map(c => `<button class="sstep ${UI.tclass === c.code ? 'on' : ''}" onclick="tclass('${esc(c.code)}')"><span><b>${esc(c.name || c.code)}</b></span></button>`).join('')}</div>`;
- $('#main').innerHTML = UI.tpage === 'timer' ? timerPage() : UI.view ? studentPage(UI.view) : dashPage();
+ $('#main').innerHTML = UI.tpage === 'timer' ? timerPage() : UI.tpage === 'roster' ? rosterPage() : UI.tpage === 'drafts' ? draftsPage() : UI.tpage === 'classes' ? classesPage() : UI.view ? studentPage(UI.view) : dashPage();
  ctPaint();
 }
 function stRow(p) {
@@ -479,10 +525,10 @@ function dashPage() {
  return `<section class="hero"><div class="htext"><span class="hstep">교수자</span><h2>학생 현황</h2><p class="lead">이름을 누르면 그 학생의 요약문, AI 판단, 검토 글, 조 모임 기록, 수용 여부, 도움 평가, 수정 계획을 모두 볼 수 있습니다.</p></div></section>
  <div class="stats"><div class="stat"><b>${cnt(r => len(r.w.summary))}/${rows.length}</b>요약문 올림</div><div class="stat"><b>${cnt(r => r.ai.length)}</b>AI 지적 정리</div><div class="stat"><b>${cnt(r => r.gv.length)}</b>검토 글 올림</div><div class="stat"><b>${cnt(r => (r.w.notes || []).length)}</b>조 모임 기록</div><div class="stat"><b>${cnt(r => r.w.plan && r.w.plan.done)}</b>수정 계획 제출</div></div>
  <div class="card" style="overflow:auto"><table class="tb dash"><tr><th>조</th><th>이름</th><th>요약문</th><th>AI 지적·판단</th><th>검토 글 줌</th><th>검토 글 받음</th><th>조 모임 기록</th><th>수용 판단</th><th>도움 평가 함</th><th>받은 도움도</th><th>수정 계획</th></tr>
- ${rows.map(r => `<tr class="${r.ro && r.ro.absent ? 'abs' : ''}"><td>${r.ro ? r.ro.grp + '-' + r.ro.ord : '-'}</td><td><a href="#" onclick="UI.view='${r.p.id}';render();return false">${esc(r.p.name)}</a>${r.ro && r.ro.absent ? ' <span class="hint">결석</span>' : ''}</td>
+ ${rows.map(r => `<tr class="${r.ro && r.ro.absent ? 'abs' : ''}"><td>${r.ro ? r.ro.grp + '-' + r.ro.ord : '-'}</td><td><a href="#" onclick="UI.view='${r.p.id}';render();return false">${esc(r.p.name)}</a>${r.ro ? ` <button class="mini ${r.ro.absent ? 'on' : ''}" onclick="absToggle(${r.ro.grp},${r.ro.ord},${!r.ro.absent})">${r.ro.absent ? '결석' : '출석'}</button>` : ''}</td>
   <td>${ok(len(r.w.summary))}</td><td>${r.ai.length ? `${r.ai.filter(x => x.v).length}/${r.ai.length}` : ok(0)}</td><td>${ok(r.gv.length)}</td><td>${ok(r.rc.length)}</td><td>${(r.w.notes || []).length || ok(0)}</td><td>${r.peerN || ok(0)}</td><td>${r.rt.length || ok(0)}</td>
   <td>${r.got.length ? (r.got.reduce((a, x) => a + x.score, 0) / r.got.length).toFixed(1) + ` (${r.got.length})` : '-'}</td><td>${ok(r.w.plan && r.w.plan.done)}</td></tr>`).join('')}</table>
- ${rows.length ? '' : '<p class="hint">이 분반에 가입한 학생이 없습니다.</p>'}<p class="hint">조 편성과 결석 표시는 본편 홈페이지 ‘📌 오늘 활동·조 편성’에서 바꿉니다. 여기에도 그대로 적용됩니다.</p></div>`;
+ ${rows.length ? '' : '<p class="hint">이 분반에 가입한 학생이 없습니다.</p>'}<p class="hint">‘출석/결석’을 누르면 바로 바뀝니다. 결석한 학생은 조 순서와 지정 동료에서 빠지고, 화살표가 다음 사람으로 넘어갑니다. 조 편성은 ‘👥 조 편성’에서 바꿉니다.</p></div>`;
 }
 function studentPage(id) {
  const r = stRow(TD.profiles.find(p => p.id === id)), w = Object.assign(blankWork(), r.w), nm = x => { const p = TD.profiles.find(q => q.id === x); return p ? p.name : '동료' };
@@ -490,6 +536,7 @@ function studentPage(id) {
  const tb = (L, who) => L.length ? `<table class="tb"><tr><th>${who}</th><th>종류</th><th>점수</th><th>이유</th></tr>${L.map(x => `<tr><td>${esc(nm(who === '평가한 학생' ? x.rater : x.giver))}</td><td>${x.kind === 'review' ? '검토 글' : '조 모임 말'}</td><td><b>${x.score}</b> ${(HELP.find(h => h[0] === x.score) || [, ''])[1]}</td><td>${esc(x.note || '')}</td></tr>`).join('')}</table>` : '<p class="hint">없음</p>';
  return `<div class="row" style="margin-bottom:8px"><button class="btn s" onclick="UI.view=null;render()">← 학생 현황</button></div>
  <section class="hero"><div class="htext"><span class="hstep">교수자 · ${r.ro ? r.ro.grp + '조 ' + r.ro.ord + '번' : '조 미편성'}</span><h2>${esc(r.p.name)}</h2><p class="lead">${esc(w.status)} · 마지막 저장 ${esc(fmt(w.updated_at))}</p></div></section>
+ <div class="row" style="justify-content:flex-end;margin:-4px 0 10px"><button class="btn s" onclick="resetPw('${r.p.id}','${esc(r.p.name)}')">🔑 이 학생 비밀번호 초기화</button></div><div id="pwbox"></div>
  <div class="card"><h3>① 요약문</h3>${len(w.summary) ? `<div class="sumbox">${br(w.summary)}</div><p class="hint">${w.summary.length.toLocaleString()}자 · ${esc(fmt(w.summary_at))}</p>` : '<p class="hint">(비어 있음)</p>'}</div>
  <div class="card"><h3>② AI 지적과 ③ 수용 여부</h3>${(w.ai.items || []).length ? `<table class="tb"><tr><th>AI 지적 (학생이 정리)</th><th>판단</th><th>이유</th></tr>${w.ai.items.map(x => `<tr><td>${br(x.t)}</td><td><b>${esc(x.v || '미정')}</b></td><td>${br(x.why)}</td></tr>`).join('')}</table>` : '<p class="hint">(비어 있음)</p>'}${len(w.ai.text) ? `<p><b>AI 답 전체 메모</b><br>${br(w.ai.text)}</p>` : ''}</div>
  <div class="card"><h3>④ 이 학생이 쓴 검토 글</h3>${r.gv.length ? r.gv.map(v => `<p class="hint">→ ${esc(nm(v.author))} · ${esc(fmt(v.updated_at))}</p><div class="revshow">${revHTML(v)}</div>`).join('') : '<p class="hint">(없음)</p>'}</div>
@@ -505,6 +552,66 @@ function timerPage() {
  <div class="card"><h3>60분 시간표 버튼</h3><div class="ctgrid">${PLAN60.map(([l, m], k) => `<button class="btn" onclick="ctStart(${k})">${esc(l)} · ${m}분</button>`).join('')}</div>
  <div class="row" style="margin-top:10px"><input class="t" id="ctl" placeholder="직접: 활동 이름" style="max-width:220px"><input class="t" id="ctm" type="number" min="1" max="120" value="5" style="max-width:90px"><button class="btn" onclick="ctStart(-1)">직접 시작</button></div>
  <p class="hint">조 모임 35분은 5명 조 기준(1인 7분)입니다. 4명 조만 있으면 28분이면 됩니다.</p></div>`;
+}
+
+async function absToggle(g, o, v) { try { await API.setRoster(UI.tclass, g, o, { absent: v }); await loadTeacher(); render() } catch (e) { toast('바꾸지 못했습니다: ' + e.message) } }
+async function resetPw(id, name) {
+ if (!confirm(name + ' 학생의 비밀번호를 임시 비밀번호로 바꿀까요?')) return; const pw = 'hl' + String(Math.floor(100000 + Math.random() * 900000));
+ try { await API.resetPw(id, pw); $('#pwbox').innerHTML = `<div class="notice i">임시 비밀번호: <b style="font-size:22px;letter-spacing:.05em">${pw}</b><br>학생에게 알려 주세요. 이 화면을 벗어나면 다시 볼 수 없습니다.${LIVE ? '' : '<br>(체험 모드라 실제로 바뀌지는 않습니다)'}</div>` } catch (e) { toast('초기화 실패: ' + e.message) }
+}
+/* 조 편성: 한 줄에 한 조, 화살표 순서대로 이름 */
+function rosterPage() {
+ const L = TD.roster.slice().sort((a, b) => a.grp - b.grp || a.ord - b.ord), G = {}; L.forEach(r => (G[r.grp] = G[r.grp] || []).push(r));
+ const txt = Object.keys(G).map(k => G[k].map(r => r.name).join(', ')).join('\n');
+ const linked = id => TD.profiles.find(p => p.id === id);
+ return `<section class="hero"><div class="htext"><span class="hstep">교수자</span><h2>👥 조 편성</h2><p class="lead">한 줄에 한 조씩, 화살표 순서대로 이름을 씁니다. 각 학생은 같은 조에서 <b>바로 다음 사람</b>의 원문을 검토하고, 조의 마지막 사람은 첫 사람을 검토합니다.</p></div></section>
+ <div class="card"><h3>${esc((CLASSES.find(c => c.code === UI.tclass) || {}).name || UI.tclass || '')} 조 편성</h3>
+ <textarea class="t" id="rosterIn" rows="10" placeholder="김가나, 이다라, 박마바, 최사아\n정자차, 한카타, 오파하, 윤가람">${esc(txt)}</textarea>
+ <p class="hint">이름은 쉼표(,)로 구분합니다. 학생이 가입할 때 쓴 이름과 같으면 계정이 자동으로 연결됩니다. 저장하면 이 분반의 조 편성과 결석 표시가 새로 바뀝니다.</p>
+ <div class="row"><button class="btn p" onclick="rosterSave()">💾 조 편성 저장</button></div></div>
+ ${Object.keys(G).length ? `<div class="card"><h3>지금 조 편성</h3>${Object.keys(G).map(k => `<div class="rgrp"><b>${k}조</b> ${G[k].map(r => `<span class="rname ${r.absent ? 'abs' : ''} ${r.student && linked(r.student) ? '' : 'nolink'}" title="${r.student && linked(r.student) ? '가입함' : '아직 가입 안 함'}">${esc(r.name)}${r.absent ? ' (결석)' : ''}${r.student && linked(r.student) ? '' : ' ⚠'}</span>`).join('<span class="oarr">→</span>')}</div>`).join('')}
+  <p class="hint">⚠ 표시는 아직 가입하지 않았거나 가입 이름이 다른 학생입니다. 이름을 고쳐 다시 저장하면 연결됩니다.</p>
+  ${TD.profiles.filter(p => !TD.roster.some(r => r.student === p.id)).length ? `<p class="hint">가입했지만 조에 없는 학생: ${TD.profiles.filter(p => !TD.roster.some(r => r.student === p.id)).map(p => esc(p.name)).join(', ')}</p>` : ''}</div>` : ''}`;
+}
+async function rosterSave() {
+ const groups = ($('#rosterIn').value || '').split('\n').map(l => l.split(/[,，、]/).map(x => x.trim()).filter(Boolean)).filter(g => g.length);
+ if (!confirm(`${groups.length}개 조, ${groups.flat().length}명으로 저장할까요?`)) return;
+ try { await API.saveRoster(UI.tclass, groups, TD.profiles); clr('rosterIn'); await loadTeacher(); render(); toast('조 편성을 저장했습니다.') } catch (e) { toast('저장하지 못했습니다: ' + e.message) }
+}
+/* 원문(초고) 올리기: 파일 이름에 학생 이름이 있으면 자동으로 짝지음 */
+function draftsPage() {
+ const L = UI.dlist || [], Q = UI.dq || [], names = TD.roster.map(r => r.name).concat(TD.profiles.map(p => p.name)).filter((v, i, a) => a.indexOf(v) === i);
+ return `<section class="hero"><div class="htext"><span class="hstep">교수자</span><h2>📄 원문 올리기</h2><p class="lead">학생들의 원문(초고) 파일을 올리면, 지정 동료가 조 모임 화면에서 바로 열어 읽고 검토할 수 있습니다.</p></div></section>
+ <div class="card"><h3>파일 고르기</h3><p class="hint"><b>.docx · .hwpx · .pdf · .txt</b> 파일. 파일 이름에 <b>학생 이름</b>이 들어 있으면 자동으로 짝을 짓습니다. (.hwp는 한글에서 hwpx·docx·PDF로 저장한 뒤 올리세요)</p>
+ <label class="btn p">📂 파일 선택<input type="file" multiple hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="dqAdd(this.files)"></label>
+ ${Q.length ? `<div style="margin-top:10px">${Q.map((x, i) => `<div class="dqrow"><div><b>${esc(x.file)}</b><div class="hint">${x.err ? esc(x.err) : x.text.length.toLocaleString() + '자'}</div></div>${x.err ? '' : `<select class="t" style="max-width:180px" onchange="UI.dq[${i}].name=this.value"><option value="">— 학생 고르기 —</option>${names.map(n => `<option ${n === x.name ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`}<button class="btn s" onclick="UI.dq.splice(${i},1);render()">빼기</button></div>`).join('')}
+  <div class="row" style="margin-top:8px"><button class="btn p" onclick="dqSave()">⬆ ${Q.filter(x => !x.err && x.name).length}개 올리기</button></div>` : ''}</div>
+ <div class="card"><h3>올라온 원문 (${L.length})</h3>${L.length ? `<table class="tb"><tr><th>학생</th><th>파일</th><th>글자 수</th><th>올린 때</th><th></th></tr>${L.map(d => `<tr><td>${esc(d.owner_name)}${d.student ? '' : ' <span class="hint">(미가입)</span>'}</td><td>${esc(d.file_name || d.title)}</td><td>${(d.chars || 0).toLocaleString()}</td><td>${esc(fmt(d.created_at))}</td><td><button class="btn s" onclick="draftDel('${d.id}')">삭제</button></td></tr>`).join('')}</table>` : '<p class="hint">아직 없습니다.</p>'}
+ <p class="hint">같은 학생 원문을 다시 올리면 새 파일이 먼저 보입니다.</p></div>`;
+}
+async function dqAdd(files) {
+ const names = TD.roster.map(r => r.name).concat(TD.profiles.map(p => p.name)), nm = x => String(x || '').replace(/\s/g, '');
+ UI.dq = UI.dq || [];
+ for (const f of files) { let text = '', err = ''; try { text = (await readAnyFile(f)).trim(); if (!text) err = '내용이 비어 있습니다' } catch (e) { err = e.message } const name = names.filter(n => nm(f.name).includes(nm(n))).sort((a, b) => b.length - a.length)[0] || ''; UI.dq.push({ file: f.name, text, err, name }) }
+ render();
+}
+async function dqSave() {
+ const nm = x => String(x || '').replace(/\s/g, ''), Q = (UI.dq || []).filter(x => !x.err && x.name); let n = 0;
+ for (const x of Q) { const ro = TD.roster.find(r => nm(r.name) === nm(x.name)), pr = TD.profiles.find(p => nm(p.name) === nm(x.name)); try { await API.addDraft({ class_code: UI.tclass, owner_name: x.name, student: (ro && ro.student) || (pr && pr.id) || null, title: x.file.replace(/\.[^.]+$/, ''), body: x.text, file_name: x.file }); n++ } catch (e) { toast(x.file + ': ' + e.message) } }
+ UI.dq = (UI.dq || []).filter(x => x.err || !x.name); UI.dlist = await API.listDrafts(UI.tclass); render(); toast(n + '개를 올렸습니다.');
+}
+async function draftDel(id) { if (!confirm('이 원문을 삭제할까요?')) return; await API.delDraft(id); UI.dlist = await API.listDrafts(UI.tclass); render() }
+/* 분반과 수업 참여 코드 */
+function classesPage() {
+ return `<section class="hero"><div class="htext"><span class="hstep">교수자</span><h2>🔑 분반 · 수업 참여 코드</h2><p class="lead">학생은 가입할 때 이 코드를 넣어 분반에 들어옵니다. 코드는 칠판이나 슬라이드로 알려 주세요.</p></div></section>
+ <div class="card"><h3>분반 목록</h3>${CLASSES.length ? `<table class="tb"><tr><th>분반 이름</th><th>수업 참여 코드</th></tr>${CLASSES.map(c => `<tr><td>${esc(c.name)}</td><td><b style="font-size:18px;letter-spacing:.04em">${esc(c.code)}</b></td></tr>`).join('')}</table>` : '<p class="hint">아직 분반이 없습니다.</p>'}</div>
+ <div class="card"><h3>분반 만들기</h3><label class="f">분반 이름</label><input class="t" id="ncName" placeholder="예: 사고와 표현 01분반"><label class="f">수업 참여 코드 (영문·숫자 4자 이상)</label><input class="t" id="ncCode" placeholder="예: THINK-01" autocapitalize="characters">
+ <div class="row" style="margin-top:10px"><button class="btn p" onclick="classAdd()">＋ 분반 만들기</button></div></div>`;
+}
+async function classAdd() {
+ const name = ($('#ncName').value || '').trim(), code = ($('#ncCode').value || '').trim().toUpperCase();
+ if (!name || code.length < 4) return toast('분반 이름과 4자 이상의 코드를 넣으세요.');
+ try { await API.addClass(code, name); clr('ncName', 'ncCode'); CLASSES = await API.classes(); if (!UI.tclass) UI.tclass = code; render(); toast('분반을 만들었습니다.') } catch (e) { toast('만들지 못했습니다: ' + e.message) }
 }
 
 boot();
