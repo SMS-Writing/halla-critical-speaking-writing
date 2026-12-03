@@ -614,7 +614,14 @@ function v6() {
   <p class="hint">수업 중에 <b>문제가 생겼다면</b> 알려 주세요. 예: 로그인·비밀번호가 안 됨, 요약문이나 검토 글이 안 올라감, 화면이 멈추거나 저장이 안 됨, 조원이 결석해 피드백을 못 받음, 시간이 모자람, AI가 이상하게 답함. <b>무엇이 · 언제 · 어떻게</b> 됐는지 쓰면 도와드리기 쉽습니다.</p>
   <textarea class="t" id="noteT" rows="4" placeholder="예: 조 모임 때 지정 동료가 결석해서 검토 글을 못 받았어요.">${esc(W.note || '')}</textarea>
   <div class="row" style="margin-top:8px"><button class="btn p" onclick="noteSend()">${W.note_at ? '고쳐서 다시 보내기' : '교수자에게 보내기'}</button>${W.note_at ? `<button class="btn" onclick="noteSend(true)">🗑 삭제</button>` : ''}</div>
-  ${W.note_at ? `<div class="substat good" style="margin-top:8px">✅ <b>교수자에게 보냈습니다.</b> ${esc(fmt(W.note_at))} · 교수자 화면에 보입니다. 삭제하면 교수자에게 보이지 않습니다.</div>` : ''}</div>`;
+  ${W.note_at ? `<div class="substat good" style="margin-top:8px">✅ <b>교수자에게 보냈습니다.</b> ${esc(fmt(W.note_at))} · 교수자 화면에 보입니다. 삭제하면 교수자에게 보이지 않습니다.</div>` : ''}</div>
+  <div class="card nextc"><h3>📅 다음 수업 안내</h3>
+  <p><b>다음 시간에는 수업 중에 직접 글을 고쳐 씁니다.</b> 오늘 세운 수정 계획을 바탕으로 보고서를 고치고, 형식까지 점검합니다.</p>
+  <div class="nextgrid">
+   <div><b>✏️ 수정 계획대로 고쳐 쓰기</b><span>받아들이기로 한 AI·동료 피드백을 실제 글에 반영합니다.</span></div>
+   <div><b>📐 보고서에서 자주 틀리는 형식</b><span>제목·목차·장절 번호, 표·그림 제목, 문단 나누기 등 자주 틀리는 형식을 공부합니다.</span></div>
+   <div><b>📚 인용과 참고문헌 점검</b><span>인용 스타일별로 <b>주석</b>과 <b>참고문헌</b>을 제대로 썼는지 검토합니다.</span></div></div>
+  <p class="hint" style="margin:8px 0 0"><b>준비물:</b> 수정 계획(이 화면) · 보고서 초고 파일 · 인용한 자료의 출처 정보(저자, 제목, 연도, 출판사·학술지, 쪽수, 주소)</p></div>`;
 }
 async function planSubmit() {
  const p = W.plan, st = v => len(v) ? '작성함' : '비어 있음';
