@@ -16,14 +16,17 @@ function loadJS(src) { return new Promise((ok, no) => { const s = document.creat
 
 /* ================= 단계 · 시간표 ================= */
 const STEPS = [
- { t: '수업 전 준비', st: '준비', gk: 'g0', s: '가입 · 글 올리기 · 흐름', art: 0, sc: 0 },
+ { t: '시작하기', st: '시작', gk: 'g0', s: '과제 확인 · 흐름', art: 0, sc: 0 },
  { t: '요약문 올리기', st: '요약문', gk: 'g1', s: '수업 시작 · 3분', g: '1단계 · 혼자', art: 1, sc: 0 },
  { t: 'AI에게 검토받기', st: 'AI 검토', gk: 'g1', s: '8분', g: '1단계 · 혼자', art: 5, sc: 5 },
  { t: '수용 여부 정하기', st: '수용 여부', gk: 'g1', s: '6분', g: '1단계 · 혼자', art: 6, sc: 6 },
  { t: '조 모임', st: '조 모임', gk: 'g2', s: '1인 7분 · 말하고 듣고 기록', g: '2단계 · 조별', art: 12, sc: 7 },
  { t: '받은 피드백 정리', st: '받은 의견', gk: 'gh', s: '집에서 · 수용 여부 · 도움 평가', g: '집에서', art: 9, sc: 9 },
  { t: '수정 계획', st: '수정 계획', gk: 'gh', s: '집에서 · 제출', g: '집에서', art: 10, sc: 10 },
+ { t: '수업 전 준비', st: '준비', gk: 'gp', s: '지난 시간 끝 · 공지', art: 0, sc: 0 },
 ];
+const ORDER = [7, 0, 1, 2, 3, 4, 5, 6]; // 화면 순서: 준비(7) → 시작(0) → 1~6
+const stepNo = i => i === 7 ? '📢' : i === 0 ? '★' : String(i);
 const PLAN60 = [ // 수업 타이머 프리셋 (합계 60분)
  ['접속·안내', 3], ['요약문 올리기', 3], ['AI에게 검토받기', 8], ['수용 여부 정하기', 6], ['조별로 모이기', 1], ['조 모임', 35], ['정리·집에서 할 일', 4]];
 const SEGS = [['🎤 발표: 요약문 · AI 피드백 · 수용 여부', 120], ['📝 지정 동료: 준비한 검토 글로 피드백', 180], ['💬 나머지 조원: 떠오른 생각', 120]];
@@ -279,7 +282,7 @@ async function afterLogin() {
  W = Object.assign(blankWork(), row || {});
  if (err) { FAIL = 1; warn(err) }
  offerBackup();
- try { UI.step = +(localStorage.getItem('lw-simple-step-' + ME.id) || 0) } catch (e) { }
+ try { const v = localStorage.getItem('lw-simple-step-' + ME.id); UI.step = v === null ? 7 : +v; if (!STEPS[UI.step]) UI.step = 7 } catch (e) { UI.step = 7 }
  await loadPeers(); histInit(); CROSTER = (await API.classRoster()) || []; await loadTimer(); if (UI.step === 4) { const L = await API.groupSummaries(); GSUM = L || []; UI.gsumMissing = L === null } render();
  setInterval(loadTimer, 20000); setInterval(ctPaint, 1000);
 }
@@ -313,39 +316,60 @@ const clr = (...ids) => ids.forEach(i => { const e = document.getElementById(i);
 function done(i) {
  const w = W || blankWork();
  return [true, len(w.summary) > 0, len(w.ai.text) > 0 || w.ai.items.length > 0, w.ai.items.length > 0 && w.ai.items.every(x => x.v),
-  (REVS.given || []).some(r => TARGET && r.author === TARGET.student) && w.notes.length > 0, peerItems().length > 0 && peerItems().every(x => (w.peer[x.key] || {}).v), !!w.plan.done][i];
+  (REVS.given || []).some(r => TARGET && r.author === TARGET.student) && w.notes.length > 0, peerItems().length > 0 && peerItems().every(x => (w.peer[x.key] || {}).v), !!w.plan.done, false][i];
 }
 function render() {
  const K = keep();
  if (ME.role === 'teacher') { renderTeacher(); restore(K); return }
- const cur = STEPS[UI.step], nd = STEPS.slice(1).filter((s, i) => done(i + 1)).length;
+ const cur = STEPS[UI.step], nd = [1, 2, 3, 4, 5, 6].filter(i => done(i)).length;
  $('#flow').innerHTML = `<div class="smenu">
-  <span class="sgh g0 pre">수업 전</span><span class="sgh g1">수업 · 혼자</span><span class="sgh g2">수업 · 조별</span><span class="sgh gh">집에서</span>
-  ${STEPS.map((s, i) => `<button class="sm ${s.gk} ${UI.step === i ? 'on' : ''} ${i && done(i) ? 'done' : ''}" onclick="go(${i})" title="${s.t}"><i>${i && done(i) ? '✓' : i}</i><b>${s.st}</b><small>${s.s.split(' · ')[0]}</small></button>`).join('')}</div>
- <div class="snow"><b>${UI.step}. ${cur.t}</b><span>${cur.s}</span><em>${nd}/6 완료</em></div>`;
+  <span class="sgh gpre">수업 전</span><span class="sgh g1">수업 · 혼자</span><span class="sgh g2">조별</span><span class="sgh gh">집에서</span>
+  ${ORDER.map(i => { const s = STEPS[i]; return `<button class="sm ${s.gk} ${UI.step === i ? 'on' : ''} ${i >= 1 && i <= 6 && done(i) ? 'done' : ''}" onclick="go(${i})" title="${s.t}"><i>${i >= 1 && i <= 6 && done(i) ? '✓' : stepNo(i)}</i><b>${s.st}</b><small>${s.s.split(' · ')[0]}</small></button>` }).join('')}</div>
+ <div class="snow"><b>${UI.step >= 1 && UI.step <= 6 ? UI.step + '. ' : ''}${cur.t}</b><span>${cur.s}</span><em>${nd}/6 완료</em></div>`;
  $('#main').innerHTML = VIEWS[UI.step]() + navBtns();
  restore(K);
  try { if (typeof SCENE !== 'undefined' && UI.step > 0) SCENE.place(STEPS[UI.step].sc) } catch (e) { }
  ctPaint(); document.body.classList.toggle('st4', UI.step === 4); const showPres = UI.step === 4 && !!presenter() && myRole() !== 'me'; document.body.classList.toggle('haspres', showPres); if (UI.step === 4) { tPaint(); if (showPres) $('#main').insertAdjacentHTML('beforeend', presHTML()) }
  const on = document.querySelector('.sstep.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
-function hero(i, lead, cheer) { const s = STEPS[i]; return `<section class="hero">${i && done(i) ? '<span class="ribbon">✓ 완료한 단계</span>' : ''}<div class="htext"><span class="hstep">${i ? s.g : '0단계 · 수업 전'}</span><h2>${s.t}</h2><p class="lead">${lead}</p>${cheer ? `<p class="cheer">✦ ${cheer}</p>` : ''}</div><div class="hart">${typeof ART !== 'undefined' ? ART.hero(s.art) : ''}</div></section>` }
-function navBtns() { const i = UI.step; return `<div class="row snav">${i > 0 ? `<button class="btn" onclick="go(${i - 1})">← ${STEPS[i - 1].t}</button>` : '<span></span>'}${i < STEPS.length - 1 ? `<button class="btn p" onclick="go(${i + 1})">다음: ${STEPS[i + 1].t} →</button>` : ''}</div>` }
+function hero(i, lead, cheer) { const s = STEPS[i]; return `<section class="hero">${i >= 1 && i <= 6 && done(i) ? '<span class="ribbon">✓ 완료한 단계</span>' : ''}<div class="htext"><span class="hstep">${i === 7 ? '수업 전 · 지난 시간 끝에 공지' : i === 0 ? '수업 시작' : s.g}</span><h2>${s.t}</h2><p class="lead">${lead}</p>${cheer ? `<p class="cheer">✦ ${cheer}</p>` : ''}</div><div class="hart">${typeof ART !== 'undefined' ? ART.hero(s.art) : ''}</div></section>` }
+function navBtns() { const k = ORDER.indexOf(UI.step), pv = ORDER[k - 1], nx = ORDER[k + 1]; return `<div class="row snav">${pv !== undefined ? `<button class="btn" onclick="go(${pv})">← ${STEPS[pv].t}</button>` : '<span></span>'}${nx !== undefined ? `<button class="btn p" onclick="go(${nx})">다음: ${STEPS[nx].t} →</button>` : ''}</div>` }
 
 /* ---------- 0. 시작하기 ---------- */
 function v0() {
  const myD = UI.myDrafts || [], sumOk = len(W.summary) > 0, revOk = (REVS.given || []).some(r => TARGET && r.author === TARGET.student);
  const chk = (ok, t) => `<span class="pchk ${ok ? 'ok' : ''}">${ok ? '✓' : '○'}</span>${t}`;
  if (!UI.myDraftsLoaded) { UI.myDraftsLoaded = 1; API.draftsFor(ME.id, ME.name).then(L => { UI.myDrafts = (L || []).filter(d => d.student === ME.id || d.owner_name === ME.name); if (UI.step === 0) render() }) }
- return hero(0, '수업 <b>전에</b> 끝내 둘 일입니다. 가입하고, 글 두 가지를 기한 안에 올려 두면 수업 시간에는 <b>말하고 듣고 고르는 일</b>에만 집중할 수 있습니다.', '준비한 만큼 수업이 가벼워집니다.')
-  + `<div class="card prep"><h3>✅ 내 준비 상황</h3><div class="pgrid">
-   <div>${chk(true, '<b>홈페이지 가입</b>')}<small>지금 로그인되어 있으면 완료</small></div>
-   <div>${chk(myD.length, '<b>내 원문(초고) 올리기</b>')}<small>1차 기한</small></div>
-   <div>${chk(sumOk, '<b>요약문 올리기</b>')}<small>1차 기한</small></div>
-   <div>${chk(revOk, '<b>지정 동료 피드백 글 올리기</b>')}<small>2차 기한</small></div></div>
+ return hero(0, '수업을 시작합니다. 먼저 <b>과제가 다 올라왔는지</b> 확인하고, 못 올린 것은 지금 올리세요. 그다음 오늘 수업 흐름을 봅니다.', '오늘은 말하고, 듣고, 고를 줄 아는 사람이 되는 날입니다.')
+  + `<div class="card prep"><h3>✅ 과제 확인 <span class="hint">· 못 올린 것은 지금 올리세요</span></h3><div class="pgrid">
+   <div>${chk(true, '<b>홈페이지 가입</b>')}<small>완료</small></div>
+   <div>${chk(myD.length, '<b>내 원문(초고)</b>')}${myD.length ? '<small>올림</small>' : `<label class="btn s p" style="margin-top:4px">⬆ 지금 올리기<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="myDraftUp(this.files[0])"></label>`}</div>
+   <div>${chk(sumOk, '<b>요약문</b>')}${sumOk ? '<small>올림</small>' : '<button class="btn s p" style="margin-top:4px" onclick="go(1)">⬆ 지금 올리기</button>'}</div>
+   <div>${chk(revOk, '<b>지정 동료 피드백 글</b>')}${revOk ? '<small>올림</small>' : '<button class="btn s p" style="margin-top:4px" onclick="UI.openRev=1;go(4)">⬆ 지금 올리기</button>'}</div></div>
    ${TARGET ? `<div class="notice i" style="margin-top:10px">👉 내 지정 동료: <b>${esc(TARGET.name)}</b>${MYREV ? ` · 나를 피드백하는 동료: <b>${esc(MYREV.name)}</b>` : ''}</div>` : ''}</div>
 
-  <div class="card"><h3>① 홈페이지 가입 <span class="hint">· 첫 수업 전까지</span></h3>
+  ` + rosterTable() + circuit()
+  + `<div class="card"><h3>60분 시간표</h3><table class="tb tt"><tr><th>시간</th><th>활동</th><th>무엇을</th></tr>
+  <tr><td>0–3분</td><td>접속·안내</td><td>로그인, 오늘 흐름 확인</td></tr>
+  <tr><td>3–6분</td><td>① 요약문 확인</td><td>미리 올린 요약문 확인 (안 올렸으면 지금 올리기)</td></tr>
+  <tr><td>6–14분</td><td>② AI에게 검토받기</td><td>프롬프트 복사 → AI에 붙여 넣기 → 지적을 내 말로 정리</td></tr>
+  <tr><td>14–20분</td><td>③ 수용 여부 정하기</td><td>AI 지적마다 수용 · 부분 수용 · 보류와 이유</td></tr>
+  <tr><td>20–21분</td><td>조별로 모이기</td><td>5명이 한 조</td></tr>
+  <tr><td>21–56분</td><td>④ 조 모임</td><td>1인 7분 × 5명: 발표 2분 → 지정 동료 3분 → 나머지 조원 2분</td></tr>
+  <tr><td>56–60분</td><td>정리</td><td>집에서 할 일 확인</td></tr>
+  <tr><td>집에서</td><td>⑤ ⑥</td><td>받은 피드백 수용 여부 · 도움 정도 평가 → 수정 계획 제출</td></tr></table></div>
+  <div class="card"><h3>꼭 지킬 것</h3><ul>
+  <li><b>동료의 글은 AI에 넣지 않습니다.</b> AI에는 내 요약문만 넣습니다. 개인정보나 인터뷰·설문 원자료가 들어 있으면 빼고 넣으세요.</li>
+  <li>AI와 동료의 말을 다 받아들일 필요는 없습니다. <b>근거를 들어 고르는 것</b>이 오늘의 핵심입니다.</li>
+  <li>동료 피드백에 성의 없이 참여하면 학기 초에 공지한 대로 <b>태도 점수가 감점</b>될 수 있습니다.</li>
+  <li>모든 것은 <b>취소하고 다시 올릴 수 있습니다.</b> 빈칸이 있어도 제출됩니다.</li></ul></div>`;
+}
+function vPrep() {
+ const myD = UI.myDrafts || [], sumOk = len(W.summary) > 0, revOk = (REVS.given || []).some(r => TARGET && r.author === TARGET.student);
+ const chk = (ok, t) => `<span class="pchk ${ok ? 'ok' : ''}">${ok ? '✓' : '○'}</span>${t}`;
+ if (!UI.myDraftsLoaded) { UI.myDraftsLoaded = 1; API.draftsFor(ME.id, ME.name).then(L => { UI.myDrafts = (L || []).filter(d => d.student === ME.id || d.owner_name === ME.name); if (UI.step === 7 || UI.step === 0) render() }) }
+ return hero(7, '<b>지난 시간 끝</b>에 이 화면을 띄워 공지합니다. 가입하고, 글 두 가지를 기한 안에 올려 두면 수업 시간에는 <b>말하고 듣고 고르는 일</b>에만 집중할 수 있습니다.', '준비한 만큼 수업이 가벼워집니다.')
+  + `<div class="card"><h3>① 홈페이지 가입 <span class="hint">· 첫 수업 전까지</span></h3>
   <ol class="big"><li>홈페이지 주소로 들어가 <b>‘처음 가입’</b>을 누릅니다.</li><li><b>실명</b>, 이메일, 비밀번호(8자 이상), 교수자가 알려 준 <b>수업 참여 코드</b>를 넣습니다.</li><li>가입 이름이 조 편성표의 이름과 같아야 내 조와 지정 동료가 자동으로 연결됩니다.</li></ol></div>
 
   <div class="card"><h3>② 글 올리기 — 기한이 두 번입니다</h3>
@@ -370,21 +394,7 @@ function v0() {
    <div><b>혼자 · 20분</b><span>요약문 확인 → AI에게 요약문 검토받기 → 지적마다 수용 · 부분 수용 · 보류와 이유</span></div>
    <div><b>조별 · 35분</b><span>1인 7분: 내 요약문과 AI 피드백 발표 2분 → 지정 동료가 준비한 피드백 3분 → 나머지 조원 2분 (들은 피드백은 바로 기록)</span></div>
    <div><b>집에서</b><span>받은 피드백 수용 여부 · 도움 정도 평가 → 수정 계획 제출</span></div></div></div>
-  ` + rosterTable() + circuit()
-  + `<div class="card"><h3>60분 시간표</h3><table class="tb tt"><tr><th>시간</th><th>활동</th><th>무엇을</th></tr>
-  <tr><td>0–3분</td><td>접속·안내</td><td>로그인, 오늘 흐름 확인</td></tr>
-  <tr><td>3–6분</td><td>① 요약문 확인</td><td>미리 올린 요약문 확인 (안 올렸으면 지금 올리기)</td></tr>
-  <tr><td>6–14분</td><td>② AI에게 검토받기</td><td>프롬프트 복사 → AI에 붙여 넣기 → 지적을 내 말로 정리</td></tr>
-  <tr><td>14–20분</td><td>③ 수용 여부 정하기</td><td>AI 지적마다 수용 · 부분 수용 · 보류와 이유</td></tr>
-  <tr><td>20–21분</td><td>조별로 모이기</td><td>5명이 한 조</td></tr>
-  <tr><td>21–56분</td><td>④ 조 모임</td><td>1인 7분 × 5명: 발표 2분 → 지정 동료 3분 → 나머지 조원 2분</td></tr>
-  <tr><td>56–60분</td><td>정리</td><td>집에서 할 일 확인</td></tr>
-  <tr><td>집에서</td><td>⑤ ⑥</td><td>받은 피드백 수용 여부 · 도움 정도 평가 → 수정 계획 제출</td></tr></table></div>
-  <div class="card"><h3>꼭 지킬 것</h3><ul>
-  <li><b>동료의 글은 AI에 넣지 않습니다.</b> AI에는 내 요약문만 넣습니다. 개인정보나 인터뷰·설문 원자료가 들어 있으면 빼고 넣으세요.</li>
-  <li>AI와 동료의 말을 다 받아들일 필요는 없습니다. <b>근거를 들어 고르는 것</b>이 오늘의 핵심입니다.</li>
-  <li>동료 피드백에 성의 없이 참여하면 학기 초에 공지한 대로 <b>태도 점수가 감점</b>될 수 있습니다.</li>
-  <li>모든 것은 <b>취소하고 다시 올릴 수 있습니다.</b> 빈칸이 있어도 제출됩니다.</li></ul></div>`;
+`;
 }
 async function myDraftUp(f) {
  if (!f) return; let t; try { t = (await readAnyFile(f)).trim() } catch (e) { return toast(e.message) } if (!t) return toast('내용이 비어 있습니다.');
@@ -501,7 +511,7 @@ function v4() {
   <div class="row"><button class="btn p" id="mtbtn" onclick="tToggle()"></button><button class="btn s" onclick="tSkip()">⏭ 다음 순서</button><button class="btn s" onclick="tReset()">↺</button>${order.length > 1 ? `<button class="btn s" onclick="TIMER.who=(TIMER.who+1)%${order.length};tReset();render()">다음 발표자 →</button>` : ''}</div></div></div>
   ${pr ? rolePanel(role, pr) : ''}
   <details class="card fold"><summary>✓ 보고서 초고 검토 항목 (구두 피드백 참고)</summary>${checkTable()}</details>
-  ${role !== 'des' ? `<details class="card fold"><summary>✍️ 내가 지정 동료(${TARGET ? esc(TARGET.name) : '—'})에게 줄 검토 글 ${(REVS.given || []).some(r => TARGET && r.author === TARGET.student) ? '<span class="badge ok">올림</span>' : '<span class="badge wip">아직</span>'}</summary>${reviewBox()}</details>` : ''}
+  ${role !== 'des' ? `<details class="card fold" ${UI.openRev ? 'open' : ''}><summary>✍️ 내가 지정 동료(${TARGET ? esc(TARGET.name) : '—'})에게 줄 검토 글 ${(REVS.given || []).some(r => TARGET && r.author === TARGET.student) ? '<span class="badge ok">올림</span>' : '<span class="badge wip">아직</span>'}</summary>${reviewBox()}</details>` : ''}
   ${role !== 'me' && W.notes.length ? `<details class="card fold"><summary>📝 내 차례에 들은 피드백 기록 (${W.notes.length})</summary>${notesBox()}</details>` : ''}`;
 }
 function myRole() { const pr = presenter(); if (!pr) return 'gen'; if (pr.student === ME.id) return 'me'; if (TARGET && pr.student === TARGET.student) return 'des'; return 'gen' }
@@ -608,7 +618,7 @@ async function planSubmit() {
  toast(FAIL ? '⚠ 제출이 아직 저장되지 않았습니다. 인터넷 연결을 확인하세요.' : '✅ 수정 계획을 제출했습니다.'); scrollTo({ top: 0, behavior: 'smooth' });
 }
 function planCancel() { if (!confirm('제출을 취소할까요? 쓴 내용은 그대로 남습니다.')) return; W.plan.done = false; W.status = '진행 중'; save('plan', 'status'); render() }
-const VIEWS = [v0, v1, v2, v3, v4, v5, v6];
+const VIEWS = [v0, v1, v2, v3, v4, v5, v6, vPrep];
 
 /* ================= 수업 타이머 (교수자가 누르면 학생 화면에 보임) ================= */
 async function loadTimer() { const code = ME.role === 'teacher' ? UI.tclass : ME.class_code; if (!code) return; PLAN = await API.timer(code); ctPaint() }
@@ -760,7 +770,7 @@ function presHTML() {
 
 /* 목표 달성 그림: 회로 기판 위 7개 칩을 따라 전류가 흐르고, 다 마치면 전구가 켜짐 (직접 그린 SVG) */
 function circuit() {
- const ph = window.innerWidth <= 640, fl = STEPS.map((_, i) => i ? done(i) : true), n = STEPS.length - 1, ok = fl.slice(1).filter(Boolean).length, all = ok === n;
+ const ph = window.innerWidth <= 640, fl = STEPS.map((_, i) => i ? done(i) : true), n = 6, ok = fl.slice(1).filter(Boolean).length, all = ok === n;
  const W = ph ? 360 : 780, H = ph ? 345 : 210, pts = [];
  for (let i = 0; i < n; i++) { if (ph) pts.push(i < 3 ? [75 + i * 105, 62] : [285 - (i - 3) * 105, 172]); else pts.push([60 + i * 112, 110 + (i % 2 ? -26 : 26)]) }
  const bulb = ph ? [75, 270] : [720, 104];
