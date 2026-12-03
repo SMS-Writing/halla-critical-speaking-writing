@@ -500,7 +500,14 @@ function aiPrompt() { return `${aiReq().trim()}\n\n[요약문]\n${aiSum().trim()
 function aiReqSet(v) { W.ai.preq = v.trim() === AIREQ.trim() ? null : v; save('ai') }
 function aiSumSet(v) { W.ai.psum = v.trim() === (W.summary || '').trim() ? null : v; save('ai'); const n = $('#aiSumN'); if (n) n.textContent = v.trim() ? v.trim().length.toLocaleString() + '자' : '비어 있음' }
 async function aiReqReset() { if (!await ask('요청 문구를 처음 상태로 되돌릴까요?', '되돌리기', '취소')) return; W.ai.preq = null; clr('aiReq'); save('ai'); render() }
-async function aiSumReset() { if (!len(W.summary)) return tell('아직 1단계에서 올린 요약문이 없습니다.\n요약문을 칸에 직접 붙여 넣으세요.'); if (W.ai.psum != null && !await ask('칸의 내용을 1단계에서 올린 요약문으로 바꿀까요?', '바꾸기', '취소')) return; W.ai.psum = null; clr('aiSum'); save('ai'); render() }
+async function aiSumPaste() {
+ let t = ''; try { if (navigator.clipboard && navigator.clipboard.readText) t = await navigator.clipboard.readText() } catch (e) { }
+ t = (t || '').trim();
+ if (!t) { const e = $('#aiSum'); if (e) { e.focus(); e.scrollIntoView({ block: 'center' }) } return tell('이 브라우저에서는 버튼으로 붙여 넣을 수 없습니다.\n\n[요약문] 칸을 길게 눌러(PC는 칸을 누르고 Ctrl+V) ‘붙여넣기’ 하세요.') }
+ if (aiSum().trim() && !await ask('[요약문] 칸의 내용을 복사한 글로 바꿀까요?', '바꾸기', '취소')) return;
+ W.ai.psum = t.trim() === (W.summary || '').trim() ? null : t; clr('aiSum'); save('ai'); render(); toast(`✅ 요약문을 붙여 넣었습니다 (${t.length.toLocaleString()}자).`);
+}
+async function aiSumReset() { if (!len(W.summary)) return tell('아직 1단계에서 올린 요약문이 없습니다.\n요약문을 칸에 직접 붙여 넣으세요.'); if (W.ai.psum != null && W.ai.psum.trim() && !await ask('칸의 내용을 1단계에서 올린 요약문으로 바꿀까요?', '바꾸기', '취소')) return; W.ai.psum = null; clr('aiSum'); save('ai'); render() }
 function v2() {
  return hero(2, 'AI에게 <b>내 요약문</b>을 검토받습니다. 버튼을 누르면 프롬프트 전체가 복사되고 AI 창이 열립니다. 입력칸에 붙여 넣으세요. 답변은 <b>‘AI 답변 붙여넣기’ 칸에 길게 눌러 붙여 넣습니다.</b>', 'AI는 거울입니다. 생각은 내가 합니다.')
 
@@ -512,7 +519,7 @@ function v2() {
   <label class="f" style="margin-top:10px">📄 [요약문] <span class="hint" id="aiSumN">${aiSum().trim() ? aiSum().trim().length.toLocaleString() + '자' : '비어 있음'}</span></label>
   ${len(W.summary) ? (W.ai.psum != null ? '<p class="hint" style="margin:2px 0 4px">✏️ 올린 요약문과 다르게 고친 상태입니다.</p>' : '<p class="hint" style="margin:2px 0 4px">✅ 1단계에서 올린 요약문이 들어가 있습니다. 바꾸고 싶으면 고치거나 다른 요약문을 붙여 넣으세요.</p>') : '<p class="hint" style="margin:2px 0 4px">아직 1단계에서 요약문을 올리지 않았습니다. 이 칸을 <b>길게 눌러 요약문을 붙여 넣으세요</b>. (PC: Ctrl+V)</p>'}
   <textarea class="t" id="aiSum" rows="8" placeholder="여기를 길게 눌러 요약문을 붙여 넣으세요. (PC: Ctrl+V)" oninput="aiSumSet(this.value)">${esc(aiSum())}</textarea>
-  ${len(W.summary) && W.ai.psum != null ? '<div class="row" style="margin-top:4px"><button class="btn s" onclick="aiSumReset()">↺ 올린 요약문 다시 넣기</button></div>' : ''}
+  <div class="row" style="margin-top:6px"><button class="btn s p" onclick="aiSumPaste()">📥 복사한 내 요약문 붙여넣기</button>${len(W.summary) ? `<button class="btn s" onclick="aiSumReset()">📄 ${W.ai.psum != null ? '올린 요약문 다시 넣기' : '올린 요약문 넣기'}</button>` : ''}</div>
   <p class="hint" style="margin-top:10px">다 됐으면 쓸 AI를 누르세요. 두 칸을 합친 프롬프트 전체가 복사되고 AI 창이 열립니다.</p>
   <div class="aibar"><button class="btn p" onclick="openAI('chatgpt')">🤖 ChatGPT</button><button class="btn" onclick="openAI('claude')">Claude</button><button class="btn" onclick="openAI('gemini')">Gemini</button><button class="btn" onclick="openAI('copy')">📋 복사만</button></div>
   <p class="hint">붙여 넣은 뒤 맨 끝 <b>‘[프롬프트 끝]’</b>이 보이는지 확인하세요. 각자 자기 계정으로 씁니다. <b>동료의 글은 넣지 않습니다.</b></p><div class="notice w aicopy">⚠ <b>AI 창을 닫기 전에 답변을 꼭 복사하세요.</b> 답변 아래 <b>복사 버튼(⧉)</b>을 누른 뒤 이 홈페이지로 돌아와 <b>‘📥 AI 답변 붙여넣기’</b>를 누르면 됩니다. 창을 먼저 닫거나 새 대화를 열면 답변을 다시 찾기 어렵습니다.</div></div>
@@ -525,7 +532,8 @@ function v2() {
   <p class="hint">위에 붙여 넣은 AI 답변을 보면서, 그대로 옮기지 말고 무엇이 왜 문제라고 했는지 <b>한 줄씩</b> 적으세요. 다음 단계 ‘수용 여부 정하기’에서 지적마다 <b>수용 · 부분 수용 · 보류</b>를 고르고 이유를 씁니다.</p>
   ${W.ai.items.map((x, j) => `<div class="aiitem"><b>${j + 1}</b><span>${br(x.t)}</span><button class="btn s" onclick="aiDel(${j})">삭제</button></div>`).join('')}
   <div class="row" style="align-items:flex-start"><textarea class="t" id="aiNew" rows="2" placeholder="예: 근거가 하나뿐이라 주장을 뒷받침하기에 약하다고 함 (2단락)" style="flex:1"></textarea><button class="btn p" onclick="aiAdd()">＋ 추가</button></div>
-  <label class="f" style="margin-top:12px">AI 답 전체에 대한 내 메모 (선택)</label><textarea class="t" rows="3" oninput="W.ai.text=this.value;save('ai')">${esc(W.ai.text)}</textarea></div>`;
+  <label class="f" style="margin-top:12px">AI 답 전체에 대한 내 메모 (선택)</label><textarea class="t" rows="3" oninput="W.ai.text=this.value;save('ai')">${esc(W.ai.text)}</textarea>
+  <div class="row" style="margin-top:12px"><button class="btn p" onclick="go(3)">다음: 수용 여부 정하기 →</button><span class="hint">칸을 다 채우지 않아도 넘어갈 수 있습니다.</span></div></div>`;
 }
 function aiAdd() { const v = ($('#aiNew').value || '').trim(); if (!v) return toast('내용이 비어 있습니다.'); clr('aiNew'); W.ai.items.push({ id: uid(), t: v, v: '', why: '' }); save('ai'); render() }
 const AIKEYS = ['chatgpt', 'claude', 'gemini'], AIICON = { chatgpt: '🤖', claude: '✳️', gemini: '✦' };
@@ -577,7 +585,9 @@ function v3() {
   + (W.ai.items.length ? W.ai.items.map((x, j) => `<div class="card dec"><div class="dq"><b>${j + 1}</b> ${br(x.t)}</div>
    <div class="vbtns">${AIVERD.map(v => `<button class="btn s ${av(x.v) === v ? 'p' : ''}" onclick="aiVerd(${j},'${v}')">${v}</button>`).join('')}${x.v ? `<button class="btn s" onclick="aiVerd(${j},'')">선택 취소</button>` : ''}</div>
    <textarea class="t" rows="2" placeholder="이유: 왜 그렇게 판단했나요? 받아들인다면 어떻게 고칠 건가요? 보류한다면 왜인가요?" oninput="W.ai.items[${j}].why=this.value;save('ai')">${esc(x.why)}</textarea></div>`).join('')
-   : '<div class="notice w">2단계에서 AI 지적을 먼저 정리하세요.</div>');
+   : `<div class="card"><div class="notice i">아직 정리한 AI 지적이 없습니다. <b>비워 둔 채 다음 단계로 넘어가도 됩니다.</b> 지금 적고 싶으면 아래에 한 줄씩 추가하세요.</div>
+   <div class="row" style="align-items:flex-start;margin-top:8px"><textarea class="t" id="aiNew" rows="2" placeholder="예: 근거가 하나뿐이라 약하다고 함 (2단락)" style="flex:1"></textarea><button class="btn p" onclick="aiAdd()">＋ 추가</button></div>
+   <div class="row" style="margin-top:8px"><button class="btn" onclick="go(2)">← AI 검토로 돌아가기</button></div></div>`);
 }
 function aiVerd(j, v) { W.ai.items[j].v = v; save('ai'); render() }
 
