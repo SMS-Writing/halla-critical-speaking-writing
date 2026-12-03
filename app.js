@@ -500,20 +500,20 @@ function aiPrompt() {
 ${W.summary || '(1단계에서 올린 요약문)'}` + PEND;
 }
 function v2() {
- return hero(2, 'AI에게 <b>내 요약문</b>을 검토받습니다. 버튼을 누르면 프롬프트 전체가 복사되고 AI 창이 열립니다. 입력칸에 붙여 넣으세요. 답변은 <b>맨 위 칸에 길게 눌러 붙여 넣습니다.</b>', 'AI는 거울입니다. 생각은 내가 합니다.')
+ return hero(2, 'AI에게 <b>내 요약문</b>을 검토받습니다. 버튼을 누르면 프롬프트 전체가 복사되고 AI 창이 열립니다. 입력칸에 붙여 넣으세요. 답변은 <b>‘AI 답변 붙여넣기’ 칸에 길게 눌러 붙여 넣습니다.</b>', 'AI는 거울입니다. 생각은 내가 합니다.')
   + (len(W.summary) ? '' : '<div class="notice w">먼저 1단계에서 요약문을 올리세요. 프롬프트에 요약문이 들어갑니다.</div>')
-  + `<div class="card"><h3>📥 AI 답변 붙여넣기 ${len(W.ai.raw) ? '<span class="badge ok">저장됨</span>' : '<span class="badge wip">아직 없음</span>'}</h3>
-  <p class="hint">아래 ①에서 AI에게 물은 뒤, AI 답변 아래 <b>복사 버튼(⧉)</b>을 누르고 돌아오세요.</p>
-  <div class="pastehow">👆 <b>휴대폰:</b> 아래 칸을 <b>길게 누르고 → ‘붙여넣기’</b> &nbsp;·&nbsp; 💻 <b>PC:</b> 칸을 누르고 <b>Ctrl+V</b></div>
-  <textarea class="t" id="aiRaw" rows="${len(W.ai.raw) ? 10 : 5}" placeholder="여기를 길게 눌러 ‘붙여넣기’ 하세요. (PC: Ctrl+V)" oninput="W.ai.raw=this.value;W.ai.raw_at=new Date().toISOString();save('ai');const n=$('#aiRawN');if(n)n.textContent=this.value.trim()?this.value.length.toLocaleString()+'자 · 저장됨':''">${esc(W.ai.raw || '')}</textarea>
-  <div class="row" style="margin-top:6px"><button class="btn s" onclick="aiPaste()">📥 버튼으로 붙여넣기</button>${len(W.ai.raw) ? '<button class="btn" onclick="aiRawDel()">🗑 지우기</button>' : ''}<span class="hint" id="aiRawN">${len(W.ai.raw) ? W.ai.raw.length.toLocaleString() + '자 · 저장됨' : ''}</span></div><p class="hint" style="margin:4px 0 0">붙여 넣으면 바로 저장됩니다. <b>나와 교수자만</b> 봅니다.</p></div>
-  <div class="card"><h3>① AI에게 묻기</h3>
+  + `<div class="card"><h3>① AI에게 묻기</h3>
   <details class="aipv"><summary>보낼 프롬프트 미리 보기</summary><div class="payload">${esc(aiPrompt())}</div></details>
   <div class="aibar"><button class="btn p" onclick="openAI('chatgpt')">🤖 ChatGPT</button><button class="btn" onclick="openAI('claude')">Claude</button><button class="btn" onclick="openAI('gemini')">Gemini</button><button class="btn" onclick="openAI('copy')">📋 복사만</button></div>
   <p class="hint">붙여 넣은 뒤 맨 끝 <b>‘[프롬프트 끝]’</b>이 보이는지 확인하세요. 각자 자기 계정으로 씁니다. <b>동료의 글은 넣지 않습니다.</b></p><div class="notice w aicopy">⚠ <b>AI 창을 닫기 전에 답변을 꼭 복사하세요.</b> 답변 아래 <b>복사 버튼(⧉)</b>을 누른 뒤 이 홈페이지로 돌아와 <b>‘📥 AI 답변 붙여넣기’</b>를 누르면 됩니다. 창을 먼저 닫거나 새 대화를 열면 답변을 다시 찾기 어렵습니다.</div></div>
 
+  <div class="card"><h3>📥 AI 답변 붙여넣기 ${len(W.ai.raw) ? '<span class="badge ok">저장됨</span>' : '<span class="badge wip">아직 없음</span>'}</h3>
+  <p class="hint">위 ①에서 AI에게 물은 뒤, AI 답변 아래 <b>복사 버튼(⧉)</b>을 누르고 돌아오세요.</p>
+  <div class="pastehow">👆 <b>휴대폰:</b> 아래 칸을 <b>길게 누르고 → ‘붙여넣기’</b> &nbsp;·&nbsp; 💻 <b>PC:</b> 칸을 누르고 <b>Ctrl+V</b></div>
+  <textarea class="t" id="aiRaw" rows="${len(W.ai.raw) ? 10 : 5}" placeholder="여기를 길게 눌러 ‘붙여넣기’ 하세요. (PC: Ctrl+V)" oninput="W.ai.raw=this.value;W.ai.raw_at=new Date().toISOString();save('ai');const n=$('#aiRawN');if(n)n.textContent=this.value.trim()?this.value.length.toLocaleString()+'자 · 저장됨':''">${esc(W.ai.raw || '')}</textarea>
+  <div class="row" style="margin-top:6px"><button class="btn s" onclick="aiPaste()">📥 버튼으로 붙여넣기</button>${len(W.ai.raw) ? '<button class="btn" onclick="aiRawDel()">🗑 지우기</button>' : ''}<span class="hint" id="aiRawN">${len(W.ai.raw) ? W.ai.raw.length.toLocaleString() + '자 · 저장됨' : ''}</span></div><p class="hint" style="margin:4px 0 0">붙여 넣으면 바로 저장됩니다. <b>나와 교수자만</b> 봅니다.</p></div>
   <div class="card"><h3>② AI 지적을 내 말로 정리</h3>${SAVEHINT('AI 지적 정리가 길어지면')}
-  <p class="hint">맨 위에 붙여 넣은 AI 답변을 보면서, 그대로 옮기지 말고 무엇이 왜 문제라고 했는지 <b>한 줄씩</b> 적으세요. 다음 단계 ‘수용 여부 정하기’에서 지적마다 <b>수용 · 부분 수용 · 보류</b>를 고르고 이유를 씁니다.</p>
+  <p class="hint">위에 붙여 넣은 AI 답변을 보면서, 그대로 옮기지 말고 무엇이 왜 문제라고 했는지 <b>한 줄씩</b> 적으세요. 다음 단계 ‘수용 여부 정하기’에서 지적마다 <b>수용 · 부분 수용 · 보류</b>를 고르고 이유를 씁니다.</p>
   ${W.ai.items.map((x, j) => `<div class="aiitem"><b>${j + 1}</b><span>${br(x.t)}</span><button class="btn s" onclick="aiDel(${j})">삭제</button></div>`).join('')}
   <div class="row" style="align-items:flex-start"><textarea class="t" id="aiNew" rows="2" placeholder="예: 근거가 하나뿐이라 주장을 뒷받침하기에 약하다고 함 (2단락)" style="flex:1"></textarea><button class="btn p" onclick="aiAdd()">＋ 추가</button></div>
   <label class="f" style="margin-top:12px">AI 답 전체에 대한 내 메모 (선택)</label><textarea class="t" rows="3" oninput="W.ai.text=this.value;save('ai')">${esc(W.ai.text)}</textarea></div>`;
