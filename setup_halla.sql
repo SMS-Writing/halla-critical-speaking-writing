@@ -189,8 +189,13 @@ create table if not exists public.s2_work(
   peer jsonb not null default '{}',
   plan jsonb not null default '{}',
   status text not null default '진행 중',
+  note text not null default '',
+  note_at timestamptz,
   updated_at timestamptz not null default now()
 );
+-- 교수자에게 한 마디 (본인과 교수자만 봄)
+alter table public.s2_work add column if not exists note text not null default '';
+alter table public.s2_work add column if not exists note_at timestamptz;
 grant select, insert, update, delete on public.s2_work to authenticated;
 alter table public.s2_work enable row level security;
 drop policy if exists s2w_sel on public.s2_work;

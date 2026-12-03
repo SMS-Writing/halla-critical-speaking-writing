@@ -138,3 +138,18 @@ body.haspres #ctpill{bottom:auto;top:calc(130px + env(safe-area-inset-top))}
 .why-in{display:none;margin-top:6px;font-size:13.5px;background:#f8fafd;border-radius:8px;padding:5px 8px}.why-in b{color:var(--h-dark);font-size:12px;margin-right:4px}
 .fbt .rvk b{font-size:11.5px}
 @media(max-width:640px){.fbt{font-size:14px}.fbt th,.fbt td{padding:7px 8px}.why-col{display:none}.why-in{display:block}}
+.toteach{border-color:var(--h-gold);background:#fffdf6}.toteach textarea{background:#fff;font-size:16px}
+.tnotes .tnote{border:1px solid var(--line);border-left:4px solid var(--h-gold);border-radius:10px;padding:10px 12px;margin-top:8px;background:#fffdf6;line-height:1.6}
+/* 조 한눈에 */
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.gcard{background:#fff;border:1px solid var(--line);border-top:4px solid var(--h-dark);border-radius:14px;padding:10px 12px;box-shadow:var(--shadow)}
+.gh{display:flex;align-items:center;gap:8px;margin-bottom:6px}.gh b{font-size:17px;color:var(--h-dark)}.gh span{font-size:12.5px;color:var(--sub)}.gh em{font-style:normal;font-weight:800;color:var(--h-blue);font-size:13px}
+.gbar{flex:1;height:7px;background:var(--soft);border-radius:999px;overflow:hidden}.gbar i{display:block;height:100%;background:linear-gradient(90deg,var(--h-blue),var(--h-dark))}
+.gm{border-top:1px dashed var(--line);padding:6px 0}.gm.abs{opacity:.5}
+.gmh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.gmh a,.gmh>span:not(.gord):not(.garr){font-weight:800}
+.gord{width:20px;height:20px;border-radius:50%;background:var(--h-dark);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
+.garr{font-size:12px;color:var(--h-blue);font-weight:700}.gmh .mini{margin-left:auto}
+.gdots,.glegend{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}.glegend{margin:0 0 10px;align-items:center}
+.gd{font-size:10.5px;border-radius:5px;padding:1px 5px;background:#eef0f5;color:#a3a6b3;font-weight:700}.gd.on{background:var(--h-light);color:var(--h-dark)}
+.substat{border-radius:10px;padding:10px 12px;margin:4px 0 12px;font-size:14.5px;line-height:1.6}
+.substat.good{background:#e1f5ec;border:1px solid #9fd4b6;color:#16734b}.substat.wait{background:#fff8e6;border:1px solid #f0d28a;color:#7a5a00}.substat.bad{background:#fdece8;border:1px solid #f3b9a6;color:#a3361c}

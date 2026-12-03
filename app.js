@@ -41,7 +41,7 @@ const HELP = [[5, '아주 도움이 됨'], [4, '도움이 됨'], [3, '보통'], 
 /* ================= 상태 ================= */
 let GSUM = [], db = null, ME = null, W = null, GROUP = [], TARGET = null, MYREV = null, TDRAFT = null, REVS = { given: null, recv: [] }, RATES = [], PLAN = null, CLASSES = [], TD = null;
 const UI = { step: 0, tpage: 'dash', tclass: null, view: null, sOpen: true };
-const blankWork = () => ({ summary: '', summary_name: '', summary_at: null, ai: { text: '', items: [] }, notes: [], peer: {}, plan: { what: '', how: '', when: '', done: false, at: null }, status: '진행 중' });
+const blankWork = () => ({ note: '', note_at: null, summary: '', summary_name: '', summary_at: null, ai: { text: '', items: [] }, notes: [], peer: {}, plan: { what: '', how: '', when: '', done: false, at: null }, status: '진행 중' });
 
 /* ================= 체험 모드 저장소 ================= */
 const DKEY = 'lw-simple-demo-v1';
@@ -496,13 +496,24 @@ function v6() {
  const p = W.plan;
  return hero(6, '받아들이기로 한 AI·동료 피드백을 바탕으로 <b>내 글을 어떻게 고칠지</b> 계획을 세우고 제출합니다.', '설계도가 분명하면 고쳐 쓰기가 빨라집니다.')
   + (p.done ? rocket() : '') + circuit() + `<div class="card"><h3>📋 피드백 정리표</h3><p class="hint">생성형 AI와 동료에게 받은 피드백, 그리고 내가 정한 반영 여부를 한눈에 봅니다. 고치려면 ③·⑤단계로 가세요.</p>${fbTable()}</div>
-  <div class="card"><h3>수정 계획 ${p.done ? `<span class="badge ok">제출 · ${esc(fmt(p.at))}</span>` : ''}</h3>${SAVEHINT('수정 계획은')}
+  <div class="card"><h3>수정 계획 ${p.done ? `<span class="badge ok">제출 완료</span>` : '<span class="badge wip">아직 제출 안 함</span>'}</h3>
+  ${p.done ? `<div class="substat ${UI.planSave === 'fail' ? 'bad' : UI.planSave === 'saving' ? 'wait' : 'good'}">${UI.planSave === 'fail' ? '⚠ <b>제출이 아직 서버에 저장되지 않았습니다.</b> 인터넷 연결을 확인하세요. 자동으로 다시 시도합니다.' : UI.planSave === 'saving' ? '⏳ 저장하는 중입니다… 창을 닫지 마세요.' : `✅ <b>제출이 완료되었습니다.</b> ${esc(fmt(p.at))}에 제출했고 교수자 화면에 반영되었습니다.`}</div>` : ''}${SAVEHINT('수정 계획은')}
   <label class="f">1. 무엇을 고칠까? (가장 중요한 것부터)</label><textarea class="t" rows="3" oninput="W.plan.what=this.value;save('plan')">${esc(p.what)}</textarea>
   <label class="f">2. 어떻게 고칠까? (어느 부분을, 어떤 방향으로)</label><textarea class="t" rows="4" oninput="W.plan.how=this.value;save('plan')">${esc(p.how)}</textarea>
   <label class="f">3. 받아들이지 않기로 한 의견과 그 이유</label><textarea class="t" rows="3" oninput="W.plan.when=this.value;save('plan')">${esc(p.when)}</textarea>
-  <div class="row" style="margin-top:10px"><button class="btn p" onclick="planSubmit()">${p.done ? '고쳐서 다시 제출' : '수정 계획 제출'}</button>${p.done ? '<button class="btn" onclick="planCancel()">제출 취소</button>' : ''}<span class="hint">빈칸이 있어도 제출됩니다.</span></div></div>`;
+  <div class="row" style="margin-top:10px"><button class="btn p" onclick="planSubmit()">${p.done ? '고쳐서 다시 제출' : '수정 계획 제출'}</button>${p.done ? '<button class="btn" onclick="planCancel()">제출 취소</button>' : ''}<span class="hint">빈칸이 있어도 제출됩니다.</span></div></div>
+  <div class="card toteach"><h3>💬 교수자에게 한 마디 <span class="hint">(선택 · 교수자만 봅니다 · 다른 학생에게 보이지 않습니다)</span></h3>
+  <p class="hint">수업 중에 <b>문제가 생겼다면</b> 알려 주세요. 예: 로그인·비밀번호가 안 됨, 요약문이나 검토 글이 안 올라감, 화면이 멈추거나 저장이 안 됨, 조원이 결석해 피드백을 못 받음, 시간이 모자람, AI가 이상하게 답함. <b>무엇이 · 언제 · 어떻게</b> 됐는지 쓰면 도와드리기 쉽습니다.</p>
+  <textarea class="t" id="noteT" rows="4" placeholder="예: 조 모임 때 지정 동료가 결석해서 검토 글을 못 받았어요.">${esc(W.note || '')}</textarea>
+  <div class="row" style="margin-top:8px"><button class="btn p" onclick="noteSend()">${W.note_at ? '고쳐서 다시 보내기' : '교수자에게 보내기'}</button>${W.note_at ? `<button class="btn" onclick="noteSend(true)">보낸 말 취소</button><span class="hint">보냄: ${esc(fmt(W.note_at))}</span>` : ''}</div></div>`;
 }
-function planSubmit() { W.plan.done = true; W.plan.at = new Date().toISOString(); W.status = '제출 완료'; save('plan', 'status'); render(); toast('수정 계획을 제출했습니다.') }
+async function planSubmit() {
+ const p = W.plan, st = v => len(v) ? '작성함' : '비어 있음';
+ if (!confirm(`수정 계획을 이대로 제출할까요?\n\n1. 무엇을 고칠까: ${st(p.what)}\n2. 어떻게 고칠까: ${st(p.how)}\n3. 받아들이지 않은 의견과 이유: ${st(p.when)}\n\n제출한 뒤에도 고쳐서 다시 제출하거나 취소할 수 있습니다.`)) return;
+ W.plan.done = true; W.plan.at = new Date().toISOString(); W.status = '제출 완료'; UI.planSave = 'saving'; save('plan', 'status'); render();
+ await flush(); UI.planSave = FAIL ? 'fail' : 'ok'; render();
+ toast(FAIL ? '⚠ 제출이 아직 저장되지 않았습니다. 인터넷 연결을 확인하세요.' : '✅ 수정 계획을 제출했습니다.'); scrollTo({ top: 0, behavior: 'smooth' });
+}
 function planCancel() { if (!confirm('제출을 취소할까요? 쓴 내용은 그대로 남습니다.')) return; W.plan.done = false; W.status = '진행 중'; save('plan', 'status'); render() }
 const VIEWS = [v0, v1, v2, v3, v4, v5, v6];
 
@@ -530,9 +541,9 @@ async function loadTeacher() { try { TD = await API.teacherAll(UI.tclass); TD.mi
 async function tgo(p) { UI.tpage = p; UI.view = null; await loadTeacher(); if (p === 'drafts') UI.dlist = await API.listDrafts(UI.tclass); render() }
 async function tclass(c) { UI.tclass = c; UI.view = null; await loadTeacher(); if (UI.tpage === 'drafts') UI.dlist = await API.listDrafts(c); render() }
 function renderTeacher() {
- $('#flow').innerHTML = `<div class="sflow"><span class="sgrp">교수자</span>${[['dash', '★', '학생 현황'], ['roster', '👥', '조 편성'], ['drafts', '📄', '원문 올리기'], ['classes', '🔑', '분반·코드'], ['timer', '⏱', '수업 타이머']].map(([k, i, t]) => `<button class="sstep ${UI.tpage === k ? 'on' : ''}" onclick="tgo('${k}')"><i>${i}</i><span><b>${t}</b></span></button>`).join('')}
+ $('#flow').innerHTML = `<div class="sflow"><span class="sgrp">교수자</span>${[['dash', '★', '학생 현황'], ['groups', '🧩', '조 한눈에'], ['roster', '👥', '조 편성'], ['drafts', '📄', '원문 올리기'], ['classes', '🔑', '분반·코드'], ['timer', '⏱', '수업 타이머']].map(([k, i, t]) => `<button class="sstep ${UI.tpage === k ? 'on' : ''}" onclick="tgo('${k}')"><i>${i}</i><span><b>${t}</b></span></button>`).join('')}
  <span class="sgrp">분반</span>${CLASSES.map(c => `<button class="sstep ${UI.tclass === c.code ? 'on' : ''}" onclick="tclass('${esc(c.code)}')"><span><b>${esc(c.name || c.code)}</b></span></button>`).join('')}</div>`;
- $('#main').innerHTML = UI.tpage === 'timer' ? timerPage() : UI.tpage === 'roster' ? rosterPage() : UI.tpage === 'drafts' ? draftsPage() : UI.tpage === 'classes' ? classesPage() : UI.view ? studentPage(UI.view) : dashPage();
+ $('#main').innerHTML = UI.tpage === 'timer' ? timerPage() : UI.tpage === 'groups' ? groupsPage() : UI.tpage === 'roster' ? rosterPage() : UI.tpage === 'drafts' ? draftsPage() : UI.tpage === 'classes' ? classesPage() : UI.view ? studentPage(UI.view) : dashPage();
  ctPaint();
 }
 function stRow(p) {
@@ -547,6 +558,7 @@ function dashPage() {
  const ok = v => v ? '<span class="ok">✓</span>' : '<span class="no">·</span>';
  const cnt = f => rows.filter(f).length;
  return `<section class="hero"><div class="htext"><span class="hstep">교수자</span><h2>학생 현황</h2><p class="lead">이름을 누르면 그 학생의 요약문, AI 판단, 검토 글, 조 모임 기록, 수용 여부, 도움 평가, 수정 계획을 모두 볼 수 있습니다.</p></div></section>
+${rows.some(r => len(r.w.note)) ? `<div class="card tnotes"><h3>💬 학생이 교수자에게 남긴 말 · ${rows.filter(r => len(r.w.note)).length}명</h3>${rows.filter(r => len(r.w.note)).sort((a, b) => String(b.w.note_at || '').localeCompare(String(a.w.note_at || ''))).map(r => `<div class="tnote"><div class="row" style="justify-content:space-between"><a href="#" onclick="UI.view='${r.p.id}';render();return false"><b>${esc(r.p.name)}</b></a><span class="hint">${esc(fmt(r.w.note_at))}</span></div><div>${br(r.w.note)}</div></div>`).join('')}</div>` : ''}
  <div class="stats"><div class="stat"><b>${cnt(r => len(r.w.summary))}/${rows.length}</b>요약문 올림</div><div class="stat"><b>${cnt(r => r.ai.length)}</b>AI 지적 정리</div><div class="stat"><b>${cnt(r => r.gv.length)}</b>검토 글 올림</div><div class="stat"><b>${cnt(r => (r.w.notes || []).length)}</b>조 모임 기록</div><div class="stat"><b>${cnt(r => r.w.plan && r.w.plan.done)}</b>수정 계획 제출</div></div>
  <div class="card" style="overflow:auto"><table class="tb dash"><tr><th>조</th><th>이름</th><th>요약문</th><th>AI 지적·판단</th><th>검토 글 줌</th><th>검토 글 받음</th><th>조 모임 기록</th><th>수용 판단</th><th>도움 평가 함</th><th>받은 도움도</th><th>수정 계획</th></tr>
  ${rows.map(r => `<tr class="${r.ro && r.ro.absent ? 'abs' : ''}"><td>${r.ro ? r.ro.grp + '-' + r.ro.ord : '-'}</td><td><a href="#" onclick="UI.view='${r.p.id}';render();return false">${esc(r.p.name)}</a>${r.ro ? ` <button class="mini ${r.ro.absent ? 'on' : ''}" onclick="absToggle(${r.ro.grp},${r.ro.ord},${!r.ro.absent})">${r.ro.absent ? '결석' : '출석'}</button>` : ''}</td>
@@ -560,11 +572,13 @@ function studentPage(id) {
  const tb = (L, who) => L.length ? `<table class="tb"><tr><th>${who}</th><th>종류</th><th>점수</th><th>이유</th></tr>${L.map(x => `<tr><td>${esc(nm(who === '평가한 학생' ? x.rater : x.giver))}</td><td>${x.kind === 'review' ? '검토 글' : '조 모임 말'}</td><td><b>${x.score}</b> ${(HELP.find(h => h[0] === x.score) || [, ''])[1]}</td><td>${esc(x.note || '')}</td></tr>`).join('')}</table>` : '<p class="hint">없음</p>';
  return `<div class="row" style="margin-bottom:8px"><button class="btn s" onclick="UI.view=null;render()">← 학생 현황</button></div>
  <section class="hero"><div class="htext"><span class="hstep">교수자 · ${r.ro ? r.ro.grp + '조 ' + r.ro.ord + '번' : '조 미편성'}</span><h2>${esc(r.p.name)}</h2><p class="lead">${esc(w.status)} · 마지막 저장 ${esc(fmt(w.updated_at))}</p></div></section>
+${len(w.note) ? `<div class="notice a">💬 <b>교수자에게 한 마디</b> <span class="hint">${esc(fmt(w.note_at))}</span><br>${br(w.note)}</div>` : ''}
  <div class="row" style="justify-content:flex-end;margin:-4px 0 10px"><button class="btn s" onclick="resetPw('${r.p.id}','${esc(r.p.name)}')">🔑 이 학생 비밀번호 초기화</button></div><div id="pwbox"></div>
  <div class="card"><h3>① 요약문</h3>${len(w.summary) ? `<div class="sumbox">${br(w.summary)}</div><p class="hint">${w.summary.length.toLocaleString()}자 · ${esc(fmt(w.summary_at))}</p>` : '<p class="hint">(비어 있음)</p>'}</div>
  <div class="card"><h3>② AI 지적과 ③ 수용 여부</h3>${(w.ai.items || []).length ? `<table class="tb"><tr><th>AI 지적 (학생이 정리)</th><th>판단</th><th>이유</th></tr>${w.ai.items.map(x => `<tr><td>${br(x.t)}</td><td><b>${esc(av(x.v) || '미정')}</b></td><td>${br(x.why)}</td></tr>`).join('')}</table>` : '<p class="hint">(비어 있음)</p>'}${len(w.ai.text) ? `<p><b>AI 답 전체 메모</b><br>${br(w.ai.text)}</p>` : ''}</div>
  <div class="card"><h3>④ 이 학생이 쓴 검토 글</h3>${r.gv.length ? r.gv.map(v => `<p class="hint">→ ${esc(nm(v.author))} · ${esc(fmt(v.updated_at))}</p><div class="revshow">${revHTML(v)}</div>`).join('') : '<p class="hint">(없음)</p>'}</div>
  <div class="card"><h3>⑤ 받은 피드백과 수용 여부</h3>${items.length ? items.map(x => { const d = (w.peer || {})[x.key] || {}; return `<div class="dec"><div class="dq"><span class="badge">${x.label}</span> <b>${esc(x.who)}</b><div>${x.html}</div></div><p><b>판단:</b> ${esc(d.v || '미정')} ${len(d.why) ? '· ' + br(d.why) : ''}</p></div>` }).join('<hr>') : '<p class="hint">(없음)</p>'}</div>
+ <div class="card"><h3>📋 피드백 정리표 (학생 화면과 같음)</h3>${fbTable(w, r.rc, nm)}</div>
  <div class="card"><h3>🔒 도움 정도 평가</h3><h4>이 학생의 피드백이 받은 평가</h4>${tb(r.got, '평가한 학생')}<h4>이 학생이 준 평가</h4>${tb(r.rt, '평가받은 동료')}</div>
  <div class="card"><h3>⑥ 수정 계획 ${w.plan.done ? `<span class="badge ok">제출 · ${esc(fmt(w.plan.at))}</span>` : '<span class="badge wip">미제출</span>'}</h3>
  <p><b>무엇을</b><br>${br(w.plan.what) || '<span class="hint">(비어 있음)</span>'}</p><p><b>어떻게</b><br>${br(w.plan.how) || '<span class="hint">(비어 있음)</span>'}</p><p><b>받아들이지 않은 의견과 이유</b><br>${br(w.plan.when) || '<span class="hint">(비어 있음)</span>'}</p></div>`;
@@ -687,16 +701,41 @@ function rocket() { return `<div class="launch"><svg viewBox="0 0 240 200" xmlns
  <path class="fire" d="M112 128 C114 146 120 158 120 162 C120 158 126 146 128 128 Z" fill="#cdb06a"/></g></svg>
  <div><h3 style="margin:0 0 4px">🚀 발사 성공! 수정 계획을 제출했습니다</h3><p class="hint" style="margin:0">이제 계획대로 글을 고쳐 쓸 차례입니다. 고칠 점이 생기면 고쳐서 다시 제출해도 됩니다.</p></div></div>` }
 
-function fbTable() {
- const P = peerItems(), A = W.ai.items, vc = v => v === '수용' ? 'v-ok' : v === '부분 수용' ? 'v-part' : v ? 'v-hold' : 'v-none';
+function fbTable(w, recv, nm) {
+ w = w || W; const A = (w.ai || {}).items || [], P = []; (recv || REVS.recv || []).forEach(r => P.push({ key: 'rev:' + r.reviewer, who: (nm || nameOf)(r.reviewer), label: '지정 동료 검토 글', html: revHTML(r) })); (w.notes || []).forEach(n => P.push({ key: 'note:' + n.id, who: n.whoName || '조원', label: '조 모임에서 들은 말', html: br(n.text) })); const vc = v => v === '수용' ? 'v-ok' : v === '부분 수용' ? 'v-part' : v ? 'v-hold' : 'v-none';
  const why = w => w ? br(w) : '<span class="hint">—</span>';
  const row = (who, txt, v, w) => `<tr><td>${who ? `<b class="fwho">${esc(who)}</b>` : ''}<div>${txt}</div><div class="why-in"><b>이유</b> ${why(w)}</div></td><td class="vcol"><span class="vtag ${vc(v)}">${esc(v || '미정')}</span></td><td class="why-col">${why(w)}</td></tr>`;
  const head = (cls, t, n) => `<tr class="fsec"><td colspan="3"><span class="fkb ${cls}">${t}</span> <span class="hint">${n}개</span></td></tr>`;
  if (!A.length && !P.length) return '<p class="hint">아직 정리한 피드백이 없습니다. ②·④단계에서 먼저 정리하세요.</p>';
  return `<div class="fbwrap"><table class="tb fbt"><tr><th>피드백 내용</th><th>반영 여부</th><th class="why-col">이유</th></tr>
  ${head('ai', '생성형 AI', A.length)}${A.length ? A.map(x => row('', esc(x.t), av(x.v), x.why)).join('') : '<tr><td colspan="3" class="hint">(정리한 지적 없음)</td></tr>'}
- ${head('peer', '동료 피드백', P.length)}${P.length ? P.map(x => { const d = W.peer[x.key] || {}; return row(x.who + ' · ' + x.label, x.html, d.v, d.why) }).join('') : '<tr><td colspan="3" class="hint">(받은 피드백 없음)</td></tr>'}
+ ${head('peer', '동료 피드백', P.length)}${P.length ? P.map(x => { const d = (w.peer || {})[x.key] || {}; return row(x.who + ' · ' + x.label, x.html, d.v, d.why) }).join('') : '<tr><td colspan="3" class="hint">(받은 피드백 없음)</td></tr>'}
  </table></div>`;
+}
+
+function noteSend(cancel) {
+ const v = cancel ? '' : (($('#noteT') || {}).value || '').trim();
+ if (!cancel && !v) return toast('보낼 내용을 쓰세요.'); if (cancel && !confirm('교수자에게 보낸 말을 취소할까요?')) return;
+ W.note = v; W.note_at = v ? new Date().toISOString() : null; clr('noteT'); save('note', 'note_at'); render(); toast(v ? '교수자에게 보냈습니다. 고치거나 취소할 수 있습니다.' : '보낸 말을 취소했습니다.');
+}
+
+/* 교수자: 전체 조 한눈에 — 조마다 화살표 순서, 누가 누구를 검토하는지, 단계별 진행 */
+function groupsPage() {
+ const L = TD.roster.slice().sort((a, b) => a.grp - b.grp || a.ord - b.ord), G = {}; L.forEach(r => (G[r.grp] = G[r.grp] || []).push(r));
+ const pf = id => TD.profiles.find(p => p.id === id);
+ const dots = r => { const p = pf(r.student); if (!p) return '<span class="hint">미가입</span>'; const x = stRow(p), w = Object.assign(blankWork(), x.w), ai = (w.ai || {}).items || [];
+  const st = [['요약', len(w.summary)], ['AI', ai.length], ['판단', ai.length && ai.every(i => i.v)], ['검토 줌', x.gv.length], ['기록', (w.notes || []).length], ['수용', Object.values(w.peer || {}).some(d => d.v)], ['평가', x.rt.length], ['계획', w.plan && w.plan.done]];
+  return `<div class="gdots">${st.map(([l, v]) => `<span class="gd ${v ? 'on' : ''}" title="${l}">${l}</span>`).join('')}</div>` };
+ const keys = Object.keys(G);
+ if (!keys.length) return `<section class="hero"><div class="htext"><span class="hstep">교수자</span><h2>🧩 조 한눈에</h2><p class="lead">아직 조 편성이 없습니다. ‘👥 조 편성’에서 먼저 만드세요.</p></div></section>`;
+ const tot = TD.profiles.length, cnt = f => TD.profiles.filter(p => f(stRow(p))).length;
+ return `<section class="hero"><div class="htext"><span class="hstep">교수자</span><h2>🧩 조 한눈에</h2><p class="lead">조마다 화살표 순서(→ 다음 사람의 원문을 검토)와 단계별 진행이 보입니다. 이름을 누르면 그 학생 기록, ‘출석/결석’을 누르면 바로 바뀝니다.</p></div></section>
+ <div class="stats"><div class="stat"><b>${keys.length}</b>개 조</div><div class="stat"><b>${cnt(x => len(x.w.summary))}/${tot}</b>요약문</div><div class="stat"><b>${cnt(x => x.gv.length)}/${tot}</b>검토 글</div><div class="stat"><b>${cnt(x => (x.w.notes || []).length)}/${tot}</b>조 모임 기록</div><div class="stat"><b>${cnt(x => x.w.plan && x.w.plan.done)}/${tot}</b>수정 계획</div></div>
+ <div class="glegend">${['요약', 'AI', '판단', '검토 줌', '기록', '수용', '평가', '계획'].map(l => `<span class="gd on">${l}</span>`).join('')}<span class="hint">색이 칠해지면 한 것</span></div>
+ <div class="ggrid">${keys.map(k => { const M = G[k], act = M.filter(r => r.student && !r.absent && pf(r.student)); const prog = M.length ? Math.round(M.reduce((a, r) => { const p = pf(r.student); if (!p || r.absent) return a; const x = stRow(p); return a + [len(x.w.summary), x.gv.length, (x.w.notes || []).length, x.w.plan && x.w.plan.done].filter(Boolean).length / 4 }, 0) / Math.max(1, act.length) * 100) : 0;
+  return `<div class="gcard"><div class="gh"><b>${k}조</b><span>${M.length}명${M.some(r => r.absent) ? ` · 결석 ${M.filter(r => r.absent).length}` : ''}</span><span class="gbar"><i style="width:${prog}%"></i></span><em>${prog}%</em></div>
+   ${M.map(r => { const p = pf(r.student), i = act.indexOf(r), tgt = i >= 0 && act.length > 1 ? act[(i + 1) % act.length] : null;
+    return `<div class="gm ${r.absent ? 'abs' : ''}"><div class="gmh"><span class="gord">${r.ord}</span>${p ? `<a href="#" onclick="UI.tpage='dash';UI.view='${p.id}';render();return false">${esc(r.name)}</a>` : `<span>${esc(r.name)}</span>`}${tgt ? `<span class="garr">→ ${esc(tgt.name)}</span>` : r.absent ? '<span class="garr">결석</span>' : ''}<button class="mini ${r.absent ? 'on' : ''}" onclick="absToggle(${r.grp},${r.ord},${!r.absent})">${r.absent ? '결석' : '출석'}</button></div>${dots(r)}</div>` }).join('')}</div>` }).join('')}</div>`;
 }
 
 boot();
