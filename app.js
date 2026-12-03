@@ -22,13 +22,14 @@ const fmt = t => { if (!t) return ''; const d = new Date(t); return isNaN(d) ? '
 function ask(msg, ok = '네, 진행', no = '아니요') {
  return new Promise(res => {
   const o = document.createElement('div'); o.id = 'askbox';
-  o.innerHTML = `<div class="askc" role="dialog" aria-modal="true"><div class="askm">${esc(msg).replace(/\n/g, '<br>')}</div><div class="row askb"><button class="btn" data-a="0">${no}</button><button class="btn p" data-a="1">${ok}</button></div></div>`;
+  o.innerHTML = `<div class="askc" role="dialog" aria-modal="true"><div class="askm">${esc(msg).replace(/\n/g, '<br>')}</div><div class="row askb">${no ? `<button class="btn" data-a="0">${no}</button>` : ''}<button class="btn p" data-a="1">${ok}</button></div></div>`;
   const done = v => { o.remove(); document.removeEventListener('keydown', key); res(v) };
   const key = e => { if (e.key === 'Escape') done(false) };
   o.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b) done(b.dataset.a === '1'); else if (e.target === o) done(false) });
   document.addEventListener('keydown', key); document.body.appendChild(o); o.querySelector('.btn.p').focus();
  });
 }
+function tell(msg, ok = '확인') { return new Promise(res => { ask(msg, ok, '').then(res) }) }
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3200) }
 const debouncers = {};
 function later(k, f, ms) { clearTimeout(debouncers[k]); debouncers[k] = setTimeout(f, ms) }
@@ -368,7 +369,7 @@ function v0() {
  return hero(0, '수업을 시작합니다. 먼저 <b>과제가 다 올라왔는지</b> 확인하고, 못 올린 것은 지금 올리세요. 그다음 오늘 수업 흐름을 봅니다.', '오늘은 말하고, 듣고, 고를 줄 아는 사람이 되는 날입니다.')
   + `<div class="card prep"><h3>✅ 과제 확인 <span class="hint">· 못 올린 것은 지금 올리세요</span></h3><div class="pgrid">
    <div>${chk(true, '<b>홈페이지 가입</b>')}<small>완료</small></div>
-   <div>${chk(myD.length, '<b>내 원문(초고)</b>')}${myD.length ? '<small>올림</small>' : `<label class="btn s p" style="margin-top:4px">⬆ 지금 올리기<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="myDraftUp(this.files[0])"></label>`}</div>
+   <div>${chk(myD.length, '<b>내 원문(초고)</b>')}${myD.length ? '<small>올림</small>' : `<label class="btn s p" style="margin-top:4px">⬆ 지금 올리기<input type="file" hidden onchange="myDraftUp(this.files[0]);this.value=''\"></label>`}</div>
    <div>${chk(sumOk, '<b>요약문</b>')}${sumOk ? '<small>올림</small>' : '<button class="btn s p" style="margin-top:4px" onclick="go(1)">⬆ 지금 올리기</button>'}</div>
    <div>${chk(revOk, '<b>지정 동료 피드백 글</b>')}${revOk ? '<small>올림</small>' : '<button class="btn s p" style="margin-top:4px" onclick="UI.openRev=1;go(4)">⬆ 지금 올리기</button>'}</div></div>
    ${TARGET ? `<div class="notice i" style="margin-top:10px">👉 내 지정 동료: <b>${esc(TARGET.name)}</b>${MYREV ? ` · 나를 피드백하는 동료: <b>${esc(MYREV.name)}</b>` : ''}</div>` : ''}</div>
@@ -412,7 +413,7 @@ function vPrep() {
 
   <h4 style="margin:14px 0 4px">📄 내 원문(초고) 올리기</h4>
   ${myD.length ? myD.map(d => `<div class="row mydr" style="justify-content:space-between;margin:4px 0"><span>📄 ${esc(d.file_name || d.title || '원문')} · ${esc(fmt(d.created_at))}</span>${d.uploaded_by === ME.id ? `<button class="btn s" onclick="myDraftDel('${d.id}')">🗑 취소</button>` : '<span class="hint">교수자가 올림</span>'}</div>`).join('') : '<p class="hint">아직 올린 원문이 없습니다.</p>'}
-  <label class="btn ${myD.length ? '' : 'p'}">⬆ 원문 파일 올리기 (.docx · .hwpx · .pdf · .txt)<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="myDraftUp(this.files[0])"></label>
+  <label class="btn ${myD.length ? '' : 'p'}">⬆ 원문 파일 올리기 (.docx · .hwpx · .pdf · .txt)<input type="file" hidden onchange="myDraftUp(this.files[0]);this.value=''\"></label>
   <p class="hint">📁 파일 이름: <code>${esc(fnames()[1][1])}</code> · 다시 올리면 새 파일이 먼저 보입니다. 올린 원문은 <b>지정 동료와 교수자</b>가 읽습니다.</p></div>
 
   <div class="card"><h3>③ 수업 흐름 미리 보기 <span class="hint">· 지난 시간에 안내</span></h3>
@@ -440,7 +441,8 @@ function v1() {
  const draft = d != null ? d : (UI.sumEditing ? W.summary : '');
  return hero(1, '보고서 초고를 <b>A4 1장 가량</b>으로 요약한 글을 <b>통째로</b> 올립니다. <b>수업 전(1차 기한)</b>에 올려 두고, 수업 시간에는 확인만 합니다.', '첫 독자는 AI, 다음 독자는 동료입니다.')
   + `<div class="card"><h3>내 요약문 ${has ? `<span class="badge ok">공개됨</span>` : `<span class="badge wip">아직 안 올림</span>`}</h3>
-  ${has ? (UI.sumSave === 'saving' ? '<div class="substat wait">⏳ 올리는 중입니다… 창을 닫지 마세요.</div>' : UI.sumSave === 'fail' ? '<div class="substat bad">⚠ <b>아직 서버에 올라가지 않았습니다.</b> 인터넷 연결을 확인하세요. 자동으로 다시 시도합니다.</div>' : `<div class="substat good">✅ <b>요약문이 올라갔습니다.</b> ${esc(fmt(W.summary_at))} · ${(W.summary_hist || []).length > 1 ? `<b>${W.summary_hist.length}번째 제출</b>(가장 최근 것이 보입니다) · ` : ''}<b>우리 조 동료와 교수자에게 공개</b>되었습니다.</div>`) : '<div class="substat wait">○ <b>아직 올리지 않았습니다.</b> 아래에 쓰고 ‘요약문 올리기’를 누르세요.</div>'}
+  ${!has ? '<div class="pubchips"><span class="pc no">✖ 동료에게 아직 공개 안 됨</span><span class="pc no">✖ 교수자에게 아직 공개 안 됨</span></div>' : ''}
+  ${has ? (UI.sumSave === 'saving' ? '<div class="substat wait">⏳ 올리는 중입니다… 창을 닫지 마세요.</div>' : UI.sumSave === 'fail' ? '<div class="substat bad">⚠ <b>아직 서버에 올라가지 않았습니다.</b> 인터넷 연결을 확인하세요. 자동으로 다시 시도합니다.</div>' : `<div class="pubchips"><span class="pc ok">✔ 우리 조 동료에게 공개됨</span><span class="pc ok">✔ 교수자에게 공개됨</span></div><div class="substat good">✅ <b>요약문이 올라갔습니다.</b> ${esc(fmt(W.summary_at))} · ${(W.summary_hist || []).length > 1 ? `<b>${W.summary_hist.length}번째 제출</b>(가장 최근 것이 보입니다) · ` : ''}<b>우리 조 동료와 교수자에게 공개</b>되었습니다.</div>`) : '<div class="substat wait">○ <b>아직 올리지 않았습니다.</b> 아래에 쓰고 ‘요약문 올리기’를 누르세요.</div>'}
   ${SAVEHINT('요약문은')}
   ${has && !editing ? `<div class="sumbox">${br(W.summary)}</div><p class="hint">${W.summary.length.toLocaleString()}자${W.summary_name ? ' · ' + esc(W.summary_name) : ''}</p>
    <div class="row"><button class="btn" onclick="sumEdit()">✏️ 고쳐서 다시 올리기</button></div>
@@ -449,19 +451,20 @@ function v1() {
    <textarea class="t" id="sumIn" rows="14" placeholder="요약문 전체를 붙여 넣으세요. 쓰는 동안은 이 기기에만 임시 저장되고, ‘올리기’를 눌러야 공개됩니다." oninput="sumTyping(this.value)">${esc(draft)}</textarea>
    <p class="hint" style="margin:4px 0 0">📁 파일 이름: <code>${esc(fnames()[0][1])}</code></p>
    <div class="sumstate" id="sumState">${draft.trim() ? '📝 <b>임시 저장됨</b> · 이 기기에만 저장되어 <b>아직 아무에게도 공개되지 않았습니다.</b>' : ''}</div>
-   <div class="row" style="margin-top:8px"><button class="btn p" onclick="sumUp()">⬆ ${has ? '고친 요약문 다시 올리기' : '요약문 올리기'}</button><label class="btn">📂 파일에서 불러오기 (.docx · .hwpx · .pdf · .txt)<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="sumFile(this.files[0])"></label>
+   <div class="row" style="margin-top:8px"><button class="btn p" onclick="sumUp()">⬆ ${has ? '고친 요약문 다시 올리기' : '요약문 올리기'}</button><label class="btn">📂 파일로 바로 올리기 (.docx · .hwpx · .pdf · .txt)<input type="file" hidden onchange="sumFile(this.files[0]);this.value=''\"></label>
    ${has ? '<button class="btn" onclick="sumEditCancel()">고치기 그만두기</button>' : ''}</div>`}</div>`;
 }
-async function sumUp() {
- const v = ($('#sumIn').value || '').trim(); if (!v) return toast('요약문이 비어 있습니다.');
+async function sumUp(fromFile) {
+ const v = (fromFile != null ? fromFile : (($('#sumIn') || {}).value || '')).trim(); if (!v) return toast('요약문이 비어 있습니다.');
  const n = (W.summary_hist || []).length + 1;
- if (!await ask(`이대로 올릴까요?${n > 1 ? ` (${n}번째 제출)` : ''}\n\n(${v.length.toLocaleString()}자) “${v.slice(0, 80)}${v.length > 80 ? '…' : ''}”\n\n올리면 우리 조 동료와 교수자에게 공개됩니다.\n올린 요약문은 취소할 수 없고, 다시 올리면 가장 최근 것이 보입니다.`)) return;
+ if (!await ask(`이대로 올릴까요?${n > 1 ? ` (${n}번째 제출)` : ''}\n\n${fromFile != null && W.summary_name ? '📄 ' + W.summary_name + '\n' : ''}(${v.length.toLocaleString()}자) “${v.slice(0, 80)}${v.length > 80 ? '…' : ''}”\n\n올리면 우리 조 동료와 교수자에게 공개됩니다.\n올린 요약문은 취소할 수 없고, 다시 올리면 가장 최근 것이 보입니다.`, '올리기', '아직 안 올림')) { if (fromFile != null) toast('올리지 않았습니다. 파일 내용은 아래 칸에 임시 저장되어 있습니다.'); return }
  const at = new Date().toISOString(); W.summary_hist = (W.summary_hist || []).concat([{ text: v, at, name: W.summary_name || '' }]);
  W.summary = v; W.summary_at = at; UI.sumEditing = false; sumDraftSet(''); clr('sumIn'); UI.sumSave = 'saving'; save('summary', 'summary_name', 'summary_at', 'summary_hist'); render(); scrollTo({ top: 0, behavior: 'smooth' });
  await flush(); UI.sumSave = FAIL ? 'fail' : 'ok'; render();
- toast(FAIL ? '⚠ 아직 올라가지 않았습니다. 인터넷 연결을 확인하세요.' : `✅ 요약문이 올라갔습니다${n > 1 ? ` (${n}번째 제출)` : ''}. 우리 조 동료와 교수자에게 공개되었습니다.`);
+ const mates = (GROUP || []).filter(g => g.student !== ME.id).map(g => g.name);
+ await tell(FAIL ? '⚠ 요약문이 아직 올라가지 않았습니다.\n\n인터넷 연결을 확인하세요. 쓴 내용은 이 기기에 보관되어 있고, 자동으로 다시 올립니다.' : `✅ 요약문이 올라갔습니다${n > 1 ? ` (${n}번째 제출)` : ''}.\n\n✔ 우리 조 동료에게 공개됨${mates.length ? ' (' + mates.join(', ') + ')' : ''}\n✔ 교수자에게 공개됨\n\n${fmt(at)}에 올렸습니다.`);
 }
-async function sumFile(f) { if (!f) return; try { const t = (await readAnyFile(f)).trim(); if (!t) return toast('내용이 비어 있습니다.'); W.summary_name = f.name; UI.sumEditing = len(W.summary) > 0; sumDraftSet(t); render(); toast('파일 내용을 불러왔습니다. 확인한 뒤 ‘올리기’를 누르면 공개됩니다.') } catch (e) { toast(e.message) } }
+async function sumFile(f) { if (!f) return; toast('파일을 읽는 중입니다…'); let t; try { t = (await readAnyFile(f)).trim() } catch (e) { return tell('⚠ 파일을 읽지 못했습니다.\n\n' + e.message) } if (!t) return tell('⚠ 파일 내용이 비어 있습니다.'); W.summary_name = f.name; UI.sumEditing = len(W.summary) > 0; sumDraftSet(t); render(); await sumUp(t) }
 async function sumCancel() { if (!await ask('올린 요약문을 취소할까요?\n취소하면 동료와 교수자에게 더 이상 보이지 않습니다. 방금 취소한 것은 ‘되살리기’로 한 번 되돌릴 수 있습니다.')) return; UI.undo = { s: W.summary, n: W.summary_name, a: W.summary_at }; sumDraftSet(W.summary); W.summary = ''; W.summary_name = ''; W.summary_at = null; save('summary', 'summary_name', 'summary_at'); render(); toast('요약문 공개를 취소했습니다. 쓴 내용은 임시 저장되어 있습니다.') }
 function sumUndo() { const u = UI.undo; if (!u) return; W.summary = u.s; W.summary_name = u.n; W.summary_at = u.a; UI.undo = null; sumDraftSet(''); save('summary', 'summary_name', 'summary_at'); render(); toast('되살렸습니다. 다시 공개되었습니다.') }
 function sumEdit() { UI.sumEditing = true; if (sumDraftGet() == null) sumDraftSet(W.summary); render() }
@@ -574,7 +577,7 @@ function reviewBox(short) {
    ${SAVEHINT('검토 글은')}
    ${myRev ? `<div class="revshow">${revHTML(myRev)}</div><div class="row"><button class="btn" onclick="revEdit()">✏️ 고쳐서 다시 올리기</button><button class="btn" onclick="revDel()">🗑 올린 검토 글 취소</button></div>`
     : `${['content', 'structure', 'expression'].map(k => `<label class="f">${{ content: '내용', structure: '구성', expression: '표현' }[k]} 면</label><textarea class="t" id="rv_${k}" rows="4" placeholder="${{ content: '주장과 근거가 충분한가, 빠진 논증은 없는가', structure: '흐름과 단락 배열이 자연스러운가', expression: '모호하거나 주관적인 표현, 문장 호응' }[k]}">${esc((UI.revDraft || {})[k] || '')}</textarea>`).join('')}
-     <div class="row" style="margin-top:8px"><button class="btn p" onclick="revUp()">⬆ 검토 글 올리기</button><label class="btn">📂 파일로 올리기<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="revFile(this.files[0])"></label></div><p class="hint" style="margin:4px 0 0">📁 파일로 올릴 때 이름: <code>${esc(fnames()[2][1])}</code></p>`}` : '<p class="hint">지정 동료가 정해지면 여기에 나타납니다.</p>'}</div>`.replace(/<\/div>\s*$/, '');
+     <div class="row" style="margin-top:8px"><button class="btn p" onclick="revUp()">⬆ 검토 글 올리기</button><label class="btn">📂 파일로 올리기<input type="file" hidden onchange="revFile(this.files[0]);this.value=''\"></label></div><p class="hint" style="margin:4px 0 0">📁 파일로 올릴 때 이름: <code>${esc(fnames()[2][1])}</code></p>`}` : '<p class="hint">지정 동료가 정해지면 여기에 나타납니다.</p>'}</div>`.replace(/<\/div>\s*$/, '');
 }
 function notesBox() {
  return `  <p class="hint">동료가 말하는 동안 들은 것을 짧게 적으세요. 누가 말했는지 고르고 ‘기록 추가’를 누릅니다. 집에서 이 기록마다 수용 여부를 정합니다.</p>
@@ -763,7 +766,7 @@ function draftsPage() {
  const L = UI.dlist || [], Q = UI.dq || [], names = TD.roster.map(r => r.name).concat(TD.profiles.map(p => p.name)).filter((v, i, a) => a.indexOf(v) === i);
  return `<section class="hero"><div class="htext"><span class="hstep">교수자</span><h2>📄 원문 올리기</h2><p class="lead">학생들의 원문(초고) 파일을 올리면, 지정 동료가 조 모임 화면에서 바로 열어 읽고 검토할 수 있습니다.</p></div></section>
  <div class="card"><h3>파일 고르기</h3><p class="hint"><b>.docx · .hwpx · .pdf · .txt</b> 파일. 파일 이름에 <b>학생 이름</b>이 들어 있으면 자동으로 짝을 짓습니다. (.hwp는 한글에서 hwpx·docx·PDF로 저장한 뒤 올리세요)</p>
- <label class="btn p">📂 파일 선택<input type="file" multiple hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="dqAdd(this.files)"></label>
+ <label class="btn p">📂 파일 선택<input type="file" multiple hidden onchange="dqAdd([...this.files]);this.value=''"></label>
  ${Q.length ? `<div style="margin-top:10px">${Q.map((x, i) => `<div class="dqrow"><div><b>${esc(x.file)}</b><div class="hint">${x.err ? esc(x.err) : x.text.length.toLocaleString() + '자'}</div></div>${x.err ? '' : `<select class="t" style="max-width:180px" onchange="UI.dq[${i}].name=this.value"><option value="">— 학생 고르기 —</option>${names.map(n => `<option ${n === x.name ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`}<button class="btn s" onclick="UI.dq.splice(${i},1);render()">빼기</button></div>`).join('')}
   <div class="row" style="margin-top:8px"><button class="btn p" onclick="dqSave()">⬆ ${Q.filter(x => !x.err && x.name).length}개 올리기</button></div>` : ''}</div>
  <div class="card"><h3>올라온 원문 (${L.length})</h3>${L.length ? `<table class="tb"><tr><th>학생</th><th>파일</th><th>글자 수</th><th>올린 때</th><th></th></tr>${L.map(d => `<tr><td>${esc(d.owner_name)}${d.student ? '' : ' <span class="hint">(미가입)</span>'}</td><td>${esc(d.file_name || d.title)}</td><td>${(d.chars || 0).toLocaleString()}</td><td>${esc(fmt(d.created_at))}</td><td><button class="btn s" onclick="draftDel('${d.id}')">삭제</button></td></tr>`).join('')}</table>` : '<p class="hint">아직 없습니다.</p>'}

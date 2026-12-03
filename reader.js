@@ -33,7 +33,7 @@ async function readPdf(f){
   lines.sort((a,b)=>b.y-a.y);
   all.push(...lines.filter(l=>l.t&&!/^[-–—\s]*\d{1,3}[-–—\s]*$/.test(l.t)&&!/^-?\s*\d+\s*\/\s*\d+\s*-?$/.test(l.t)));
  }
- if(!all.length||all.map(l=>l.t).join('').replace(/\s/g,'').length<20)throw new Error('글자가 없는 PDF(스캔한 이미지)라 읽을 수 없습니다. 원본 .docx나 .hwpx로 올려 주세요.');
+ if(!all.length||all.map(l=>l.t).join('').replace(/\s/g,'').length<2)throw new Error('글자가 없는 PDF(스캔한 이미지)라 읽을 수 없습니다. 원본 .docx나 .hwpx로 올려 주세요.');
  const med=a=>{const b=[...a].sort((x,y)=>x-y);return b[Math.floor(b.length/2)]||0};
  const bodyH=med(all.map(l=>l.h)),body=[],notes=[];
  all.forEach(l=>(l.h<bodyH*0.82?notes:body).push(l));
@@ -72,6 +72,10 @@ async function readPdf(f){
  return t;
 }
 async function readAnyFile(f){
+ // 휴대폰(구글 드라이브·카톡 받은 파일 등)은 파일 이름에 확장자가 없을 때가 있어 종류(MIME)로도 판단
+ const ty=f.type||'',ext=(f.name.match(/\.([a-z0-9]+)$/i)||[])[1];
+ if(!ext){const m={'application/pdf':'pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document':'docx','application/haansofthwpx':'hwpx','application/vnd.hancom.hwpx':'hwpx','text/plain':'txt','application/x-hwp':'hwp','application/haansofthwp':'hwp'}[ty];if(m)f=new File([f],(f.name||'파일')+'.'+m,{type:ty})}
+ if(!/\.(docx|hwpx|pdf|txt|md|hwp)$/i.test(f.name))throw new Error('이 파일은 읽을 수 없습니다'+(ext?' (.'+ext+')':'')+'. .docx, .hwpx, .pdf, .txt 파일을 올려 주세요. (.doc는 워드에서 .docx로 저장해 주세요)');
  if(/\.hwp$/i.test(f.name))throw new Error('한글(.hwp) 파일은 읽을 수 없습니다. 한글에서 ‘다른 이름으로 저장’ → .hwpx 또는 .docx로 저장해 올려 주세요.');
  if(/\.pdf$/i.test(f.name))return await readPdf(f);
  if(/\.hwpx$/i.test(f.name)){const z=await zipEntries(f,n=>/^Contents\/section\d+\.xml$/.test(n));const keys=Object.keys(z).sort((a,b)=>parseInt(a.match(/\d+/))-parseInt(b.match(/\d+/)));if(!keys.length)throw new Error('한글 본문을 찾지 못했습니다');
