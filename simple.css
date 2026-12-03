@@ -211,5 +211,5 @@ label.btn{max-width:100%;white-space:normal;text-align:center}
 code{background:#eef2f8;border-radius:5px;padding:1px 6px;font-size:.92em;word-break:break-all}
 .nextc{border:2px solid var(--h-blue);background:linear-gradient(135deg,#fff,#eef8fd)}
 .nextgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.nextgrid>div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-.nextgrid b{display:block;color:var(--h-dark);margin-bottom:3px}.nextgrid span{font-size:14px;color:var(--sub);line-height:1.6}
+.nextgrid>div>b{display:block;color:var(--h-dark);margin-bottom:3px}.nextgrid span{font-size:14px;color:var(--sub);line-height:1.6}
 @media(max-width:640px){.nextgrid{grid-template-columns:1fr}}
