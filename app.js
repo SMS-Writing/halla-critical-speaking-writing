@@ -493,9 +493,9 @@ async function rateDel(g, k) { await API.unrate(g, k); RATES = await API.myRatin
 
 /* ---------- 6. 수정 계획 ---------- */
 function v6() {
- const p = W.plan, acc = peerItems().filter(x => ['수용', '부분 수용'].includes((W.peer[x.key] || {}).v)), aiacc = W.ai.items.filter(x => ['수용', '부분 수용'].includes(x.v));
+ const p = W.plan;
  return hero(6, '받아들이기로 한 AI·동료 피드백을 바탕으로 <b>내 글을 어떻게 고칠지</b> 계획을 세우고 제출합니다.', '설계도가 분명하면 고쳐 쓰기가 빨라집니다.')
-  + (p.done ? rocket() : '') + circuit() + `<div class="card"><h3>받아들이기로 한 것</h3>${aiacc.length || acc.length ? `<ul>${aiacc.map(x => `<li><span class="badge">AI · ${av(x.v)}</span> ${esc(x.t)}</li>`).join('')}${acc.map(x => `<li><span class="badge">${esc(x.who)} · ${(W.peer[x.key] || {}).v}</span> ${x.html.replace(/<[^>]+>/g, ' ').slice(0, 160)}</li>`).join('')}</ul>` : '<p class="hint">아직 ‘수용’이나 ‘부분 수용’을 고른 피드백이 없습니다.</p>'}</div>
+  + (p.done ? rocket() : '') + circuit() + `<div class="card"><h3>📋 피드백 정리표</h3><p class="hint">생성형 AI와 동료에게 받은 피드백, 그리고 내가 정한 반영 여부를 한눈에 봅니다. 고치려면 ③·⑤단계로 가세요.</p>${fbTable()}</div>
   <div class="card"><h3>수정 계획 ${p.done ? `<span class="badge ok">제출 · ${esc(fmt(p.at))}</span>` : ''}</h3>${SAVEHINT('수정 계획은')}
   <label class="f">1. 무엇을 고칠까? (가장 중요한 것부터)</label><textarea class="t" rows="3" oninput="W.plan.what=this.value;save('plan')">${esc(p.what)}</textarea>
   <label class="f">2. 어떻게 고칠까? (어느 부분을, 어떤 방향으로)</label><textarea class="t" rows="4" oninput="W.plan.how=this.value;save('plan')">${esc(p.how)}</textarea>
@@ -686,5 +686,17 @@ function rocket() { return `<div class="launch"><svg viewBox="0 0 240 200" xmlns
  <path d="M98 100 L82 128 L98 122 Z M142 100 L158 128 L142 122 Z" fill="#00a9e0"/><path d="M108 118 H132 L128 128 H112 Z" fill="#bdbec0"/>
  <path class="fire" d="M112 128 C114 146 120 158 120 162 C120 158 126 146 128 128 Z" fill="#cdb06a"/></g></svg>
  <div><h3 style="margin:0 0 4px">🚀 발사 성공! 수정 계획을 제출했습니다</h3><p class="hint" style="margin:0">이제 계획대로 글을 고쳐 쓸 차례입니다. 고칠 점이 생기면 고쳐서 다시 제출해도 됩니다.</p></div></div>` }
+
+function fbTable() {
+ const P = peerItems(), A = W.ai.items, vc = v => v === '수용' ? 'v-ok' : v === '부분 수용' ? 'v-part' : v ? 'v-hold' : 'v-none';
+ const why = w => w ? br(w) : '<span class="hint">—</span>';
+ const row = (who, txt, v, w) => `<tr><td>${who ? `<b class="fwho">${esc(who)}</b>` : ''}<div>${txt}</div><div class="why-in"><b>이유</b> ${why(w)}</div></td><td class="vcol"><span class="vtag ${vc(v)}">${esc(v || '미정')}</span></td><td class="why-col">${why(w)}</td></tr>`;
+ const head = (cls, t, n) => `<tr class="fsec"><td colspan="3"><span class="fkb ${cls}">${t}</span> <span class="hint">${n}개</span></td></tr>`;
+ if (!A.length && !P.length) return '<p class="hint">아직 정리한 피드백이 없습니다. ②·④단계에서 먼저 정리하세요.</p>';
+ return `<div class="fbwrap"><table class="tb fbt"><tr><th>피드백 내용</th><th>반영 여부</th><th class="why-col">이유</th></tr>
+ ${head('ai', '생성형 AI', A.length)}${A.length ? A.map(x => row('', esc(x.t), av(x.v), x.why)).join('') : '<tr><td colspan="3" class="hint">(정리한 지적 없음)</td></tr>'}
+ ${head('peer', '동료 피드백', P.length)}${P.length ? P.map(x => { const d = W.peer[x.key] || {}; return row(x.who + ' · ' + x.label, x.html, d.v, d.why) }).join('') : '<tr><td colspan="3" class="hint">(받은 피드백 없음)</td></tr>'}
+ </table></div>`;
+}
 
 boot();
