@@ -507,11 +507,10 @@ function v2() {
   <div class="aibar"><button class="btn p" onclick="openAI('chatgpt')">🤖 ChatGPT</button><button class="btn" onclick="openAI('claude')">Claude</button><button class="btn" onclick="openAI('gemini')">Gemini</button><button class="btn" onclick="openAI('copy')">📋 복사만</button></div>
   <p class="hint">붙여 넣은 뒤 맨 끝 <b>‘[프롬프트 끝]’</b>이 보이는지 확인하세요. 각자 자기 계정으로 씁니다. <b>동료의 글은 넣지 않습니다.</b></p><div class="notice w aicopy">⚠ <b>AI 창을 닫기 전에 답변을 꼭 복사하세요.</b> 답변 아래 <b>복사 버튼(⧉)</b>을 누른 뒤 이 홈페이지로 돌아와 <b>‘📥 AI 답변 붙여넣기’</b>를 누르면 됩니다. 창을 먼저 닫거나 새 대화를 열면 답변을 다시 찾기 어렵습니다.</div></div>
 
-  <div class="card"><h3>📥 AI 답변 붙여넣기 ${len(W.ai.raw) ? '<span class="badge ok">저장됨</span>' : '<span class="badge wip">아직 없음</span>'}</h3>
-  <p class="hint">위 ①에서 AI에게 물은 뒤, AI 답변 아래 <b>복사 버튼(⧉)</b>을 누르고 돌아오세요.</p>
-  <div class="pastehow">👆 <b>휴대폰:</b> 아래 칸을 <b>길게 누르고 → ‘붙여넣기’</b> &nbsp;·&nbsp; 💻 <b>PC:</b> 칸을 누르고 <b>Ctrl+V</b></div>
-  <textarea class="t" id="aiRaw" rows="${len(W.ai.raw) ? 10 : 5}" placeholder="여기를 길게 눌러 ‘붙여넣기’ 하세요. (PC: Ctrl+V)" oninput="W.ai.raw=this.value;W.ai.raw_at=new Date().toISOString();save('ai');const n=$('#aiRawN');if(n)n.textContent=this.value.trim()?this.value.length.toLocaleString()+'자 · 저장됨':''">${esc(W.ai.raw || '')}</textarea>
-  <div class="row" style="margin-top:6px"><button class="btn s" onclick="aiPaste()">📥 버튼으로 붙여넣기</button>${len(W.ai.raw) ? '<button class="btn" onclick="aiRawDel()">🗑 지우기</button>' : ''}<span class="hint" id="aiRawN">${len(W.ai.raw) ? W.ai.raw.length.toLocaleString() + '자 · 저장됨' : ''}</span></div><p class="hint" style="margin:4px 0 0">붙여 넣으면 바로 저장됩니다. <b>나와 교수자만</b> 봅니다.</p></div>
+  <div class="card"><h3>📥 AI 답변 붙여넣기 ${aiRawCnt() ? `<span class="badge ok">${aiRawCnt()}개 저장됨</span>` : '<span class="badge wip">아직 없음</span>'}</h3>
+  <p class="hint">위 ①에서 AI에게 물은 뒤, AI 답변 아래 <b>복사 버튼(⧉)</b>을 누르고 돌아와 <b>물어본 AI의 칸</b>에 붙여 넣으세요. 여러 AI에 물었다면 칸마다 하나씩 넣습니다. 붙여 넣으면 바로 저장되고, <b>나와 교수자만</b> 봅니다.</p>
+  <div class="pastehow">👆 <b>휴대폰:</b> 칸을 <b>길게 누르고 → ‘붙여넣기’</b> &nbsp;·&nbsp; 💻 <b>PC:</b> 칸을 누르고 <b>Ctrl+V</b></div>
+  ${AIKEYS.map(aiRawBox).join('')}</div>
   <div class="card"><h3>② AI 지적을 내 말로 정리</h3>${SAVEHINT('AI 지적 정리가 길어지면')}
   <p class="hint">위에 붙여 넣은 AI 답변을 보면서, 그대로 옮기지 말고 무엇이 왜 문제라고 했는지 <b>한 줄씩</b> 적으세요. 다음 단계 ‘수용 여부 정하기’에서 지적마다 <b>수용 · 부분 수용 · 보류</b>를 고르고 이유를 씁니다.</p>
   ${W.ai.items.map((x, j) => `<div class="aiitem"><b>${j + 1}</b><span>${br(x.t)}</span><button class="btn s" onclick="aiDel(${j})">삭제</button></div>`).join('')}
@@ -519,16 +518,26 @@ function v2() {
   <label class="f" style="margin-top:12px">AI 답 전체에 대한 내 메모 (선택)</label><textarea class="t" rows="3" oninput="W.ai.text=this.value;save('ai')">${esc(W.ai.text)}</textarea></div>`;
 }
 function aiAdd() { const v = ($('#aiNew').value || '').trim(); if (!v) return toast('내용이 비어 있습니다.'); clr('aiNew'); W.ai.items.push({ id: uid(), t: v, v: '', why: '' }); save('ai'); render() }
-async function aiPaste() {
+const AIKEYS = ['chatgpt', 'claude', 'gemini'], AIICON = { chatgpt: '🤖', claude: '✳️', gemini: '✦' };
+function aiRaws() { const a = W.ai; a.raws = a.raws || {}; if (len(a.raw) && !a.raws.chatgpt) { a.raws.chatgpt = { t: a.raw, at: a.raw_at || null }; delete a.raw; delete a.raw_at } return a.raws }
+const aiRawCnt = () => AIKEYS.filter(k => len((aiRaws()[k] || {}).t)).length;
+function aiRawBox(k) {
+ const r = aiRaws()[k] || {}, has = len(r.t);
+ return `<div class="airaw ${has ? 'on' : ''}"><div class="airh"><b>${AIICON[k]} ${AINAME[k]} 답변</b><span class="hint" id="aiRawN_${k}">${has ? r.t.length.toLocaleString() + '자 · 저장됨' : '비어 있음'}</span></div>
+  <textarea class="t" id="aiRaw_${k}" rows="${has ? 8 : 3}" placeholder="여기를 길게 눌러 ‘붙여넣기’ 하세요. (PC: Ctrl+V)" oninput="aiRawSet('${k}',this.value)">${esc(r.t || '')}</textarea>
+  <div class="row" style="margin-top:6px"><button class="btn s" onclick="aiPaste('${k}')">📥 버튼으로 붙여넣기</button>${has ? `<button class="btn s" onclick="aiRawDel('${k}')">🗑 지우기</button>` : ''}</div></div>`;
+}
+function aiRawSet(k, v) { const R = aiRaws(); R[k] = { t: v, at: new Date().toISOString() }; save('ai'); const n = $('#aiRawN_' + k); if (n) n.textContent = v.trim() ? v.length.toLocaleString() + '자 · 저장됨' : '비어 있음' }
+async function aiPaste(k) {
  let t = '';
  try { if (navigator.clipboard && navigator.clipboard.readText) t = await navigator.clipboard.readText() } catch (e) { }
  t = (t || '').trim();
- if (!t) { const a = $('#aiRaw'); if (a) { a.focus(); a.scrollIntoView({ block: 'center' }) } return tell('이 브라우저에서는 버튼으로 붙여 넣을 수 없습니다.\n\n입력 칸을 길게 눌러(PC는 칸을 누르고 Ctrl+V) ‘붙여넣기’ 하세요.\n\n먼저 AI 답변 아래 복사 버튼(⧉)을 눌렀는지 확인하세요.') }
+ if (!t) { const a = $('#aiRaw_' + k); if (a) { a.focus(); a.scrollIntoView({ block: 'center' }) } return tell('이 브라우저에서는 버튼으로 붙여 넣을 수 없습니다.\n\n' + AINAME[k] + ' 칸을 길게 눌러(PC는 칸을 누르고 Ctrl+V) ‘붙여넣기’ 하세요.\n\n먼저 AI 답변 아래 복사 버튼(⧉)을 눌렀는지 확인하세요.') }
  if (t === AIT.trim() || /\[프롬프트 끝\]\s*$/.test(t)) return tell('⚠ 지금 복사되어 있는 것은 AI 답변이 아니라 보낸 질문(프롬프트)입니다.\n\nAI 창으로 돌아가 답변 아래 복사 버튼(⧉)을 누른 뒤 다시 시도하세요.');
- if (len(W.ai.raw) && !await ask('이미 붙여 넣은 답변이 있습니다.\n새로 복사한 답변으로 바꿀까요?', '바꾸기', '그대로 두기')) return;
- W.ai.raw = t; W.ai.raw_at = new Date().toISOString(); save('ai'); render(); toast(`✅ AI 답변을 붙여 넣고 저장했습니다 (${t.length.toLocaleString()}자).`);
+ if (len((aiRaws()[k] || {}).t) && !await ask(AINAME[k] + ' 칸에 이미 답변이 있습니다.\n새로 복사한 답변으로 바꿀까요?', '바꾸기', '그대로 두기')) return;
+ aiRaws()[k] = { t, at: new Date().toISOString() }; save('ai'); render(); toast(`✅ ${AINAME[k]} 답변을 붙여 넣고 저장했습니다 (${t.length.toLocaleString()}자).`);
 }
-async function aiRawDel() { if (!await ask('붙여 넣은 AI 답변을 지울까요?', '지우기', '취소')) return; W.ai.raw = ''; W.ai.raw_at = null; save('ai'); render() }
+async function aiRawDel(k) { if (!await ask(AINAME[k] + ' 답변을 지울까요?', '지우기', '취소')) return; delete aiRaws()[k]; save('ai'); render() }
 async function aiDel(j) { if (!await ask('이 지적을 지울까요?')) return; W.ai.items.splice(j, 1); save('ai'); render() }
 const AIURL = { chatgpt: 'https://chatgpt.com/', claude: 'https://claude.ai/new', gemini: 'https://gemini.google.com/app' }, AINAME = { chatgpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini' };
 function fallbackCopy(t) { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); a.setSelectionRange(0, t.length); let ok = false; try { ok = document.execCommand('copy') } catch (e) { } a.remove(); return ok }
@@ -747,7 +756,7 @@ function studentPage(id) {
 ${len(w.note) ? `<div class="notice a">💬 <b>교수자에게 한 마디</b> <span class="hint">${esc(fmt(w.note_at))}</span><br>${br(w.note)}</div>` : ''}
  <div class="row" style="justify-content:flex-end;margin:-4px 0 10px"><button class="btn s" onclick="resetPw('${r.p.id}','${esc(r.p.name)}')">🔑 이 학생 비밀번호 초기화</button></div><div id="pwbox"></div>
  <div class="card"><h3>① 요약문</h3>${len(w.summary) ? `<div class="sumbox">${br(w.summary)}</div><p class="hint">${w.summary.length.toLocaleString()}자 · ${esc(fmt(w.summary_at))}</p>` : '<p class="hint">(비어 있음)</p>'}</div>
- <div class="card"><h3>② AI 지적과 ③ 수용 여부</h3>${(w.ai.items || []).length ? `<table class="tb"><tr><th>AI 지적 (학생이 정리)</th><th>판단</th><th>이유</th></tr>${w.ai.items.map(x => `<tr><td>${br(x.t)}</td><td><b>${esc(av(x.v) || '미정')}</b></td><td>${br(x.why)}</td></tr>`).join('')}</table>` : '<p class="hint">(비어 있음)</p>'}${len(w.ai.text) ? `<p><b>AI 답 전체 메모</b><br>${br(w.ai.text)}</p>` : ''}${len(w.ai.raw) ? `<details class="chkd"><summary>🤖 학생이 붙여 넣은 AI 답변 원문 (${w.ai.raw.length.toLocaleString()}자${w.ai.raw_at ? ' · ' + esc(fmt(w.ai.raw_at)) : ''})</summary><div class="revshow">${br(w.ai.raw)}</div></details>` : ''}</div>
+ <div class="card"><h3>② AI 지적과 ③ 수용 여부</h3>${(w.ai.items || []).length ? `<table class="tb"><tr><th>AI 지적 (학생이 정리)</th><th>판단</th><th>이유</th></tr>${w.ai.items.map(x => `<tr><td>${br(x.t)}</td><td><b>${esc(av(x.v) || '미정')}</b></td><td>${br(x.why)}</td></tr>`).join('')}</table>` : '<p class="hint">(비어 있음)</p>'}${len(w.ai.text) ? `<p><b>AI 답 전체 메모</b><br>${br(w.ai.text)}</p>` : ''}${(() => { const R = Object.assign({}, w.ai.raws || {}); if (len(w.ai.raw) && !R.chatgpt) R.chatgpt = { t: w.ai.raw, at: w.ai.raw_at }; return AIKEYS.filter(k => R[k] && len(R[k].t)).map(k => `<details class="chkd"><summary>${AIICON[k]} 학생이 붙여 넣은 ${AINAME[k]} 답변 원문 (${R[k].t.length.toLocaleString()}자${R[k].at ? ' · ' + esc(fmt(R[k].at)) : ''})</summary><div class="revshow">${br(R[k].t)}</div></details>`).join('') })()}</div>
  <div class="card"><h3>④ 이 학생이 쓴 검토 글</h3>${r.gv.length ? r.gv.map(v => `<p class="hint">→ ${esc(nm(v.author))} · ${esc(fmt(v.updated_at))}</p><div class="revshow">${revHTML(v)}</div>`).join('') : '<p class="hint">(없음)</p>'}</div>
  <div class="card"><h3>⑤ 받은 피드백과 수용 여부</h3>${items.length ? items.map(x => { const d = (w.peer || {})[x.key] || {}; return `<div class="dec"><div class="dq"><span class="badge">${x.label}</span> <b>${esc(x.who)}</b><div>${x.html}</div></div><p><b>판단:</b> ${esc(d.v || '미정')} ${len(d.why) ? '· ' + br(d.why) : ''}</p></div>` }).join('<hr>') : '<p class="hint">(없음)</p>'}</div>
  ${Object.values(w.talk || {}).some(v => len(v)) ? `<div class="card"><h3>💭 조 모임 토론 메모 (이 학생이 토론자로 적은 것)</h3>${Object.entries(w.talk).filter(([, v]) => len(v)).map(([k, v]) => `<div class="revshow"><b>${esc(nm(k))} 발표 때</b><br>${br(v)}</div>`).join('')}</div>` : ''}
