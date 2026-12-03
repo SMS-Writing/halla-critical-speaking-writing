@@ -356,21 +356,37 @@ function v0() {
 }
 
 /* ---------- 1. 요약문 올리기 ---------- */
+// 요약문: 쓰는 동안은 '임시 저장'(이 기기에만, 아무에게도 안 보임) → '올리기' 확인 → 우리 조 동료와 교수자에게 공개
+const SDK = () => 'lw-halla-sumdraft-' + (ME && ME.id);
+function sumDraftGet() { try { return localStorage.getItem(SDK()) } catch (e) { return null } }
+function sumDraftSet(v) { try { if (v) localStorage.setItem(SDK(), v); else localStorage.removeItem(SDK()) } catch (e) { } }
+function sumTyping(v) { sumDraftSet(v); const h = $('#sumState'); if (h) h.innerHTML = v.trim() ? `📝 <b>임시 저장됨</b> · ${new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} · 이 기기에만 저장되어 <b>아직 아무에게도 공개되지 않았습니다.</b>` : '' }
 function v1() {
- const has = len(W.summary) > 0;
+ const has = len(W.summary) > 0, editing = !has || UI.sumEditing, d = sumDraftGet();
+ const draft = d != null ? d : (UI.sumEditing ? W.summary : '');
  return hero(1, '준비한 요약문(A4 1장 가량)을 <b>통째로</b> 올립니다. 단락을 나누거나 분석할 필요는 없습니다.', '첫 독자는 AI, 다음 독자는 동료입니다.')
-  + `<div class="card"><h3>내 요약문 ${has ? `<span class="badge ok">올림 · ${esc(fmt(W.summary_at))}</span>` : ''}</h3>${SAVEHINT('요약문은')}
-  ${has ? `<div class="sumbox">${br(W.summary)}</div><p class="hint">${W.summary.length.toLocaleString()}자${W.summary_name ? ' · ' + esc(W.summary_name) : ''}</p>
-   <div class="row"><button class="btn" onclick="sumCancel()">🗑 올린 요약문 취소</button><button class="btn" onclick="sumEdit()">✏️ 고쳐서 다시 올리기</button></div>`
-   : `<textarea class="t" id="sumIn" rows="14" placeholder="요약문 전체를 붙여 넣으세요.">${esc(UI.sumDraft || '')}</textarea>
-   <div class="row" style="margin-top:8px"><button class="btn p" onclick="sumUp()">⬆ 요약문 올리기</button><label class="btn">📂 파일로 올리기 (.docx · .hwpx · .pdf · .txt)<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="sumFile(this.files[0])"></label>
-   ${UI.undo ? '<button class="btn" onclick="sumUndo()">↩ 방금 취소한 요약문 되살리기</button>' : ''}</div>`}</div>`;
+  + `<div class="card"><h3>내 요약문 ${has ? `<span class="badge ok">공개됨</span>` : `<span class="badge wip">아직 안 올림</span>`}</h3>
+  ${has ? `<div class="substat good">✅ <b>요약문을 올렸습니다.</b> ${esc(fmt(W.summary_at))} · <b>우리 조 동료와 교수자에게 공개</b>되었습니다. 조 모임 때 조원 화면에 이 요약문이 뜹니다.</div>` : ''}
+  ${SAVEHINT('요약문은')}
+  ${has && !editing ? `<div class="sumbox">${br(W.summary)}</div><p class="hint">${W.summary.length.toLocaleString()}자${W.summary_name ? ' · ' + esc(W.summary_name) : ''}</p>
+   <div class="row"><button class="btn" onclick="sumEdit()">✏️ 고쳐서 다시 올리기</button><button class="btn" onclick="sumCancel()">🗑 올린 요약문 취소</button></div>`
+   : `${has ? '<div class="notice i">고치는 중입니다. <b>다시 올리기 전까지는 원래 올린 요약문이 그대로 공개</b>되어 있습니다.</div>' : ''}
+   <textarea class="t" id="sumIn" rows="14" placeholder="요약문 전체를 붙여 넣으세요. 쓰는 동안은 이 기기에만 임시 저장되고, ‘올리기’를 눌러야 공개됩니다." oninput="sumTyping(this.value)">${esc(draft)}</textarea>
+   <div class="sumstate" id="sumState">${draft.trim() ? '📝 <b>임시 저장됨</b> · 이 기기에만 저장되어 <b>아직 아무에게도 공개되지 않았습니다.</b>' : ''}</div>
+   <div class="row" style="margin-top:8px"><button class="btn p" onclick="sumUp()">⬆ ${has ? '고친 요약문 다시 올리기' : '요약문 올리기'}</button><label class="btn">📂 파일에서 불러오기 (.docx · .hwpx · .pdf · .txt)<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="sumFile(this.files[0])"></label>
+   ${has ? '<button class="btn" onclick="sumEditCancel()">고치기 취소</button>' : ''}${UI.undo ? '<button class="btn" onclick="sumUndo()">↩ 방금 취소한 요약문 되살리기</button>' : ''}</div>`}</div>`;
 }
-function sumUp() { const v = ($('#sumIn').value || '').trim(); if (!v) return toast('요약문이 비어 있습니다.'); clr('sumIn'); W.summary = v; W.summary_at = new Date().toISOString(); UI.sumDraft = ''; save('summary', 'summary_name', 'summary_at'); render(); toast('요약문을 올렸습니다.') }
-async function sumFile(f) { if (!f) return; try { const t = (await readAnyFile(f)).trim(); if (!t) return toast('내용이 비어 있습니다.'); W.summary = t; W.summary_name = f.name; W.summary_at = new Date().toISOString(); save('summary', 'summary_name', 'summary_at'); render(); toast('파일에서 요약문을 올렸습니다.') } catch (e) { toast(e.message) } }
-function sumCancel() { if (!confirm('올린 요약문을 취소할까요? 방금 취소한 것은 ‘되살리기’로 한 번 되돌릴 수 있습니다.')) return; UI.undo = { s: W.summary, n: W.summary_name, a: W.summary_at }; W.summary = ''; W.summary_name = ''; W.summary_at = null; save('summary', 'summary_name', 'summary_at'); render(); toast('요약문을 취소했습니다. 다시 올리면 됩니다.') }
-function sumUndo() { const u = UI.undo; if (!u) return; W.summary = u.s; W.summary_name = u.n; W.summary_at = u.a; UI.undo = null; save('summary', 'summary_name', 'summary_at'); render() }
-function sumEdit() { UI.sumDraft = W.summary; UI.undo = { s: W.summary, n: W.summary_name, a: W.summary_at }; W.summary = ''; save('summary'); render() }
+function sumUp() {
+ const v = ($('#sumIn').value || '').trim(); if (!v) return toast('요약문이 비어 있습니다.');
+ if (!confirm(`이 요약문을 ${len(W.summary) ? '다시 ' : ''}올릴까요?\n\n(${v.length.toLocaleString()}자) “${v.slice(0, 80)}${v.length > 80 ? '…' : ''}”\n\n올리면 우리 조 동료와 교수자에게 공개됩니다. 올린 뒤에도 고치거나 취소할 수 있습니다.`)) return;
+ W.summary = v; W.summary_at = new Date().toISOString(); UI.sumEditing = false; sumDraftSet(''); clr('sumIn'); save('summary', 'summary_name', 'summary_at'); render();
+ toast('✅ 요약문을 올렸습니다. 우리 조 동료와 교수자에게 공개되었습니다.'); scrollTo({ top: 0, behavior: 'smooth' });
+}
+async function sumFile(f) { if (!f) return; try { const t = (await readAnyFile(f)).trim(); if (!t) return toast('내용이 비어 있습니다.'); W.summary_name = f.name; UI.sumEditing = len(W.summary) > 0; sumDraftSet(t); render(); toast('파일 내용을 불러왔습니다. 확인한 뒤 ‘올리기’를 누르면 공개됩니다.') } catch (e) { toast(e.message) } }
+function sumCancel() { if (!confirm('올린 요약문을 취소할까요?\n취소하면 동료와 교수자에게 더 이상 보이지 않습니다. 방금 취소한 것은 ‘되살리기’로 한 번 되돌릴 수 있습니다.')) return; UI.undo = { s: W.summary, n: W.summary_name, a: W.summary_at }; sumDraftSet(W.summary); W.summary = ''; W.summary_name = ''; W.summary_at = null; save('summary', 'summary_name', 'summary_at'); render(); toast('요약문 공개를 취소했습니다. 쓴 내용은 임시 저장되어 있습니다.') }
+function sumUndo() { const u = UI.undo; if (!u) return; W.summary = u.s; W.summary_name = u.n; W.summary_at = u.a; UI.undo = null; sumDraftSet(''); save('summary', 'summary_name', 'summary_at'); render(); toast('되살렸습니다. 다시 공개되었습니다.') }
+function sumEdit() { UI.sumEditing = true; if (sumDraftGet() == null) sumDraftSet(W.summary); render() }
+function sumEditCancel() { UI.sumEditing = false; sumDraftSet(''); render() }
 
 /* ---------- 2. AI 검토 ---------- */
 const PEND = '\n\n[프롬프트 끝] 위 내용을 모두 받았으면 답해 줘.';

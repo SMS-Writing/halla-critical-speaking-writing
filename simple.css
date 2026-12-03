@@ -174,3 +174,4 @@ body.haspres #ctpill{bottom:auto;top:calc(130px + env(safe-area-inset-top))}
 .rp.ghost,.ochip.ghost{background:#fff;border:1.5px dashed var(--h-gold);color:#7d6424;font-weight:700}
 .rp.ghost em,.ochip.ghost em{font-style:normal;font-size:10.5px;background:var(--gold-soft);color:#7d6424;border-radius:999px;padding:0 6px;margin-left:4px;font-weight:800}
 .ochip.ghost{cursor:default}
+.sumstate{font-size:13px;color:#7a5a00;background:#fff8e6;border-radius:8px;padding:0 10px;margin-top:6px}.sumstate:not(:empty){padding:6px 10px}
