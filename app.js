@@ -484,8 +484,7 @@ function sumEditCancel() { UI.sumEditing = false; sumDraftSet(''); render() }
 
 /* ---------- 2. AI 검토 ---------- */
 const PEND = '\n\n[프롬프트 끝] 위 내용을 모두 받았으면 답해 줘.';
-function aiPrompt() {
- return `아래는 내가 쓴 보고서 초고의 요약문이야. 이 요약문을 검토해 줘.
+const AIREQ = `아래는 내가 쓴 보고서 초고의 요약문이야. 이 요약문을 검토해 줘.
 
 [요청] 내용 · 구성 · 표현 면에서 각각 살펴 줘.
 1. 내용: 중심 주장이 분명한가? 근거가 주장을 충분히 뒷받침하는가? 빠진 논증(반론과 반박, 숨은 전제)은 없는가?
@@ -494,16 +493,27 @@ function aiPrompt() {
 
 [규칙]
 - 글을 대신 쓰거나 고친 문장을 제시하지 마. 고칠 방향만 말해.
-- 가장 중요한 지적 3~5가지만, 요약문의 어느 부분인지 밝히고, 각각 3문장 이내로 써.
-
-[요약문]
-${W.summary || '(1단계에서 올린 요약문)'}` + PEND;
-}
+- 가장 중요한 지적 3~5가지만, 요약문의 어느 부분인지 밝히고, 각각 3문장 이내로 써.`;
+const aiReq = () => W.ai.preq != null ? W.ai.preq : AIREQ;
+const aiSum = () => W.ai.psum != null ? W.ai.psum : (W.summary || '');
+function aiPrompt() { return `${aiReq().trim()}\n\n[요약문]\n${aiSum().trim() || '(요약문을 붙여 넣으세요)'}` + PEND }
+function aiReqSet(v) { W.ai.preq = v.trim() === AIREQ.trim() ? null : v; save('ai') }
+function aiSumSet(v) { W.ai.psum = v.trim() === (W.summary || '').trim() ? null : v; save('ai'); const n = $('#aiSumN'); if (n) n.textContent = v.trim() ? v.trim().length.toLocaleString() + '자' : '비어 있음' }
+async function aiReqReset() { if (!await ask('요청 문구를 처음 상태로 되돌릴까요?', '되돌리기', '취소')) return; W.ai.preq = null; clr('aiReq'); save('ai'); render() }
+async function aiSumReset() { if (!len(W.summary)) return tell('아직 1단계에서 올린 요약문이 없습니다.\n요약문을 칸에 직접 붙여 넣으세요.'); if (W.ai.psum != null && !await ask('칸의 내용을 1단계에서 올린 요약문으로 바꿀까요?', '바꾸기', '취소')) return; W.ai.psum = null; clr('aiSum'); save('ai'); render() }
 function v2() {
  return hero(2, 'AI에게 <b>내 요약문</b>을 검토받습니다. 버튼을 누르면 프롬프트 전체가 복사되고 AI 창이 열립니다. 입력칸에 붙여 넣으세요. 답변은 <b>‘AI 답변 붙여넣기’ 칸에 길게 눌러 붙여 넣습니다.</b>', 'AI는 거울입니다. 생각은 내가 합니다.')
-  + (len(W.summary) ? '' : '<div class="notice w">먼저 1단계에서 요약문을 올리세요. 프롬프트에 요약문이 들어갑니다.</div>')
+
   + `<div class="card"><h3>① AI에게 묻기</h3>
-  <details class="aipv"><summary>보낼 프롬프트 미리 보기</summary><div class="payload">${esc(aiPrompt())}</div></details>
+  <p class="hint">아래 두 칸이 합쳐져 AI에게 보내집니다. <b>요청은 원하면 조금 고쳐도 되고</b>, 요약문은 <b>1단계에서 올린 것이 자동으로</b> 들어갑니다.</p>
+  <label class="f">✍️ AI에게 할 요청 <span class="hint">(고쳐도 됩니다${W.ai.preq != null ? ' · <b>고친 상태</b>' : ''})</span></label>
+  <textarea class="t" id="aiReq" rows="9" oninput="aiReqSet(this.value)">${esc(aiReq())}</textarea>
+  ${W.ai.preq != null ? '<div class="row" style="margin-top:4px"><button class="btn s" onclick="aiReqReset()">↺ 요청을 처음 상태로</button></div>' : ''}
+  <label class="f" style="margin-top:10px">📄 [요약문] <span class="hint" id="aiSumN">${aiSum().trim() ? aiSum().trim().length.toLocaleString() + '자' : '비어 있음'}</span></label>
+  ${len(W.summary) ? (W.ai.psum != null ? '<p class="hint" style="margin:2px 0 4px">✏️ 올린 요약문과 다르게 고친 상태입니다.</p>' : '<p class="hint" style="margin:2px 0 4px">✅ 1단계에서 올린 요약문이 들어가 있습니다. 바꾸고 싶으면 고치거나 다른 요약문을 붙여 넣으세요.</p>') : '<p class="hint" style="margin:2px 0 4px">아직 1단계에서 요약문을 올리지 않았습니다. 이 칸을 <b>길게 눌러 요약문을 붙여 넣으세요</b>. (PC: Ctrl+V)</p>'}
+  <textarea class="t" id="aiSum" rows="8" placeholder="여기를 길게 눌러 요약문을 붙여 넣으세요. (PC: Ctrl+V)" oninput="aiSumSet(this.value)">${esc(aiSum())}</textarea>
+  ${len(W.summary) && W.ai.psum != null ? '<div class="row" style="margin-top:4px"><button class="btn s" onclick="aiSumReset()">↺ 올린 요약문 다시 넣기</button></div>' : ''}
+  <p class="hint" style="margin-top:10px">다 됐으면 쓸 AI를 누르세요. 두 칸을 합친 프롬프트 전체가 복사되고 AI 창이 열립니다.</p>
   <div class="aibar"><button class="btn p" onclick="openAI('chatgpt')">🤖 ChatGPT</button><button class="btn" onclick="openAI('claude')">Claude</button><button class="btn" onclick="openAI('gemini')">Gemini</button><button class="btn" onclick="openAI('copy')">📋 복사만</button></div>
   <p class="hint">붙여 넣은 뒤 맨 끝 <b>‘[프롬프트 끝]’</b>이 보이는지 확인하세요. 각자 자기 계정으로 씁니다. <b>동료의 글은 넣지 않습니다.</b></p><div class="notice w aicopy">⚠ <b>AI 창을 닫기 전에 답변을 꼭 복사하세요.</b> 답변 아래 <b>복사 버튼(⧉)</b>을 누른 뒤 이 홈페이지로 돌아와 <b>‘📥 AI 답변 붙여넣기’</b>를 누르면 됩니다. 창을 먼저 닫거나 새 대화를 열면 답변을 다시 찾기 어렵습니다.</div></div>
 
@@ -544,6 +554,7 @@ function fallbackCopy(t) { const a = document.createElement('textarea'); a.value
 async function copyFull(t) { try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(t); return true } } catch (e) { } return fallbackCopy(t) }
 let AIT = '';
 async function openAI(which) {
+ if (!aiSum().trim()) { const e = $('#aiSum'); if (e) { e.focus(); e.scrollIntoView({ block: 'center' }) } return tell('[요약문] 칸이 비어 있습니다.\n\n요약문을 칸에 길게 눌러 붙여 넣은 뒤 다시 누르세요.') }
  const t = aiPrompt(); AIT = t;
  const w = which !== 'copy' ? window.open('about:blank', '_blank') : null;
  const ok = await copyFull(t); let pre = false;
