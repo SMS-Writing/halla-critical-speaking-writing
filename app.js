@@ -1,5 +1,5 @@
-/* AI 비판적 문해력 및 의사소통 역량 강화 프로그램 · 요약문으로 시작하는 AI·동료 피드백 글쓰기 (간결판)
-   Copyright © 2026 선민서 · 고려대학교 학부대학 글쓰기 수업용 개인 제작 자료 (학부대학 공식 자료 아님) · 무단 전재·배포 금지 */
+/* AI 비판적 문해력 및 의사소통 역량 강화 프로그램 · 요약문으로 시작하는 AI·동료 피드백 글쓰기
+   Copyright © 2026 선민서 · 한라대학교 교양과정부 〈사고와 표현〉 강의용 개인 제작 자료 (대학 공식 자료 아님) · 무단 전재·배포 금지 */
 'use strict';
 const CFG = window.AIDT_CONFIG || {};
 const LIVE = !!(CFG.supabaseUrl && CFG.supabaseAnonKey && /^https:\/\//.test(CFG.supabaseUrl)) && !/[?&]demo\b/.test(location.search);
