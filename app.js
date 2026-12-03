@@ -39,21 +39,35 @@ function checkTable() { return `<table class="tb chk"><tr><th>퇴고의 대상</
 const HELP = [[5, '아주 도움이 됨'], [4, '도움이 됨'], [3, '보통'], [2, '조금'], [1, '거의 안 됨']];
 
 /* ================= 상태 ================= */
-let GSUM = [], db = null, ME = null, W = null, GROUP = [], TARGET = null, MYREV = null, TDRAFT = null, REVS = { given: null, recv: [] }, RATES = [], PLAN = null, CLASSES = [], TD = null;
+let CROSTER = [], GSUM = [], db = null, ME = null, W = null, GROUP = [], TARGET = null, MYREV = null, TDRAFT = null, REVS = { given: null, recv: [] }, RATES = [], PLAN = null, CLASSES = [], TD = null;
 const UI = { step: 0, tpage: 'dash', tclass: null, view: null, sOpen: true };
 const blankWork = () => ({ note: '', note_at: null, summary: '', summary_name: '', summary_at: null, ai: { text: '', items: [] }, notes: [], peer: {}, plan: { what: '', how: '', when: '', done: false, at: null }, status: '진행 중' });
 
 /* ================= 체험 모드 저장소 ================= */
-const DKEY = 'lw-simple-demo-v1';
+const DKEY = 'lw-halla-demo-v2';
+// 체험(시강)용 예시 분반: 40명 · 8개 조 · 조당 5명 (이름과 학과는 모두 가상)
+const DEMO_NAMES = ['이서연', '김하늘', '박지호', '최유나', '정민재', '김민준', '이서준', '박도윤', '최예준', '정시우', '강하준', '조주원', '윤지호', '장지후', '임준서', '한건우', '오현우', '서우진', '신선우', '권연우', '황유준', '안정우', '송승우', '전승현', '홍시윤', '김지우', '박서윤', '최하은', '정민서', '강지민', '조수아', '윤채원', '장지유', '임하린', '한예은', '오수빈', '서다은', '신지아', '권은서', '황가은'];
+const DEMO_MAJORS = ['기계공학과', '전기전자공학과', '컴퓨터공학과', '미래자동차공학과', '건축공학과', '토목공학과', '신소재공학과', '인공지능학과', '반도체공학과', '산업경영공학과'];
+const DEMO_TOPICS = ['자율주행차 사고의 책임은 제조사가 져야 한다', '공학 교육에 생성형 AI 활용 지침이 필요하다', '스마트 건설 기술이 현장 안전을 높인다', '전기차 배터리 재활용을 의무화해야 한다', '반도체 인력 양성은 산학 협력으로 해야 한다', '드론 배송 규제를 완화해야 한다', '공학 윤리 교육을 필수 과목으로 해야 한다', '데이터 센터 전력 문제는 재생 에너지로 풀어야 한다'];
 function demoSeed() {
- const P = [['t1', '선민서(교수자)', 'teacher'], ['u1', '이서연', 'student'], ['u2', '김하늘', 'student'], ['u3', '박지호', 'student'], ['u4', '최유나', 'student'], ['u5', '정민재', 'student']];
- return {
-  me: 'u1', classes: [{ code: 'WRITING-A', name: '글쓰기 A분반' }],
-  profiles: P.map(([id, name, role]) => ({ id, name, role, class_code: 'WRITING-A' })),
-  roster: [1, 2, 3, 4, 5].map(i => ({ class_code: 'WRITING-A', grp: 1, ord: i, name: P[i][1], student: 'u' + i, absent: false })),
-  drafts: [1, 2, 3, 4, 5].map(i => ({ id: 'd' + i, class_code: 'WRITING-A', student: 'u' + i, owner_name: P[i][1], title: P[i][1] + ' 초고', body: `${P[i][1]}의 초고 1단락입니다. 생성형 AI 활용 지침은 과목의 목표에 따라 달라야 한다.\n\n2단락입니다. 글쓰기 수업에서는 생각을 기르는 과정이 목표이므로 AI가 문장을 대신 쓰면 학습이 일어나지 않는다.\n\n3단락입니다. 반면 코딩 수업에서는 AI가 오류를 찾아 주는 것이 학습을 돕는다.`, created_at: new Date().toISOString() })),
-  work: [], reviews: [], ratings: [], timer: [],
- };
+ const C = 'THINK-01', now = Date.now(), t = m => new Date(now - m * 60000).toISOString();
+ const P = [{ id: 't1', name: '선민서(교수자)', role: 'teacher', class_code: null }].concat(DEMO_NAMES.map((n, i) => ({ id: 'u' + (i + 1), name: n, role: 'student', class_code: C })));
+ const roster = DEMO_NAMES.map((n, i) => ({ class_code: C, grp: Math.floor(i / 5) + 1, ord: i % 5 + 1, name: n, dept: DEMO_MAJORS[(i * 3 + Math.floor(i / 5)) % DEMO_MAJORS.length], student: 'u' + (i + 1), absent: false }));
+ const topic = i => DEMO_TOPICS[Math.floor(i / 5) % DEMO_TOPICS.length];
+ const drafts = DEMO_NAMES.map((n, i) => ({ id: 'd' + (i + 1), class_code: C, student: 'u' + (i + 1), owner_name: n, title: n + ' 초고', file_name: n + '_초고.docx', created_at: t(3000 + i),
+  body: `[${n}의 보고서 초고 · 예시]\n\n1. 서론: 본 보고서는 '${topic(i)}'는 주장을 다룬다. 최근 관련 기술이 빠르게 확산되면서 사회적 논의가 커지고 있다.\n\n2. 근거 1: 국내외 사례를 보면 제도가 기술 변화를 따라가지 못해 혼란이 생기고 있다.\n\n3. 근거 2: 전문가 인터뷰와 통계 자료는 체계적인 기준이 있을 때 효과가 크다는 점을 보여 준다.\n\n4. 반론과 반박: 비용이 많이 든다는 반론이 있으나, 장기적으로는 사고와 낭비를 줄여 오히려 비용을 아낄 수 있다.\n\n5. 결론: 따라서 '${topic(i)}'.` }));
+ const sum = i => `본 보고서는 '${topic(i)}'고 주장한다. 첫째, 관련 기술이 빠르게 확산되면서 기존 제도로는 문제를 해결하기 어려운 사례가 늘고 있다. 둘째, 통계와 전문가 의견은 명확한 기준이 마련될 때 효과가 커진다는 점을 보여 준다. 이에 대해 비용 부담이 크다는 반론이 있지만, 장기적으로는 사고와 낭비를 줄여 사회 전체의 비용을 낮출 수 있다. 따라서 '${topic(i)}'.`;
+ const AI = [['근거가 사례 중심이라 일반화하기에 약하다고 함', '수용', '통계 자료를 하나 더 찾아 근거 2에 넣겠다'], ['반론에 대한 반박이 짧다고 함', '부분 수용', '반박에 비용 비교 자료만 덧붙이겠다'], ['결론이 서론의 주장을 되풀이만 한다고 함', '보류', '결론에서 주장을 다시 확인하는 것이 이 글의 목적에 맞다']];
+ const work = [], reviews = [], ratings = [];
+ DEMO_NAMES.forEach((n, i) => {
+  const id = 'u' + (i + 1); if (id === 'u1') return; // u1(이서연)은 시연용으로 비워 둠
+  const lv = i < 5 ? 3 : [4, 3, 3, 2, 2, 1, 4, 3][Math.floor(i / 5)] - (i % 5 === 4 ? 1 : 0); // 조마다 진행 정도를 다르게
+  const w = { owner: id, class_code: C, summary: lv >= 1 ? sum(i) : '', summary_name: '', summary_at: lv >= 1 ? t(60 - i) : null, ai: { text: '', items: lv >= 2 ? AI.slice(0, 2 + (i % 2)).map((x, k) => ({ id: 'a' + k, t: x[0], v: lv >= 3 ? x[1] : '', why: lv >= 3 ? x[2] : '' })) : [] }, notes: [], peer: {}, plan: { what: '', how: '', when: '', done: false, at: null }, status: '진행 중', note: '', note_at: null, updated_at: t(30 - i % 20) };
+  if (lv >= 4) { w.notes = [{ id: 'n1', who: 'u' + (Math.floor(i / 5) * 5 + ((i + 2) % 5) + 1), whoName: DEMO_NAMES[Math.floor(i / 5) * 5 + ((i + 2) % 5)], text: '반론 단락의 근거가 부족하다', at: t(10) }]; w.peer = { 'note:n1': { v: '수용', why: '반론 근거로 통계를 넣겠다' } }; w.plan = { what: '근거 2 보강, 반박 강화', how: '통계 자료 추가, 반박 단락을 두 문장 늘림', when: '결론 수정 의견은 보류', done: i % 2 === 0, at: i % 2 === 0 ? t(5) : null } }
+  work.push(w);
+  if (lv >= 3) { const g = Math.floor(i / 5), nx = g * 5 + (i % 5 + 1) % 5; reviews.push({ reviewer: id, author: 'u' + (nx + 1), class_code: C, content: '주장은 분명하지만 근거 2의 자료 출처가 드러나지 않는다.', structure: '반론과 반박이 한 단락에 섞여 있어 나누면 흐름이 더 분명해진다.', expression: '‘매우’, ‘엄청난’ 같은 주관적 표현을 줄이면 좋겠다.', body: '', updated_at: t(40 - i % 30) }) }
+ });
+ return { me: 'u1', classes: [{ code: C, name: '사고와 표현 01분반 (예시)' }], profiles: P, roster, drafts, work, reviews, ratings, timer: [] };
 }
 const DEMO = {
  d: null,
@@ -77,6 +91,10 @@ const API = {
   const row = Object.assign({ owner: ME.id, class_code: ME.class_code, updated_at: new Date().toISOString() }, cols);
   if (!LIVE) { const L = DEMO.d.work; const i = L.findIndex(x => x.owner === ME.id); if (i < 0) L.push(Object.assign(blankWork(), row)); else Object.assign(L[i], row); DEMO.save(); return }
   const r = await db.from('s2_work').upsert(row, { onConflict: 'owner' }); if (r.error) throw r.error;
+ },
+ async classRoster() { // 우리 분반 전체 조 편성 (이름·학과)
+  if (!LIVE) { const me = DEMO.d.roster.find(r => r.student === ME.id); return me ? DEMO.d.roster.filter(r => r.class_code === me.class_code).slice().sort((a, b) => a.grp - b.grp || a.ord - b.ord) : [] }
+  const r = await db.rpc('s2_class_roster'); return r.error ? null : (r.data || []);
  },
  async group() {
   if (!LIVE) { const me = DEMO.d.roster.find(r => r.student === ME.id); return me ? DEMO.d.roster.filter(r => r.class_code === me.class_code && r.grp === me.grp).sort((a, b) => a.ord - b.ord) : [] }
@@ -149,7 +167,7 @@ const API = {
  },
  async saveRoster(code, groups, profiles) { // groups: [[이름…], …] 화살표 순서
   const nm = x => String(x || '').replace(/\s/g, ''), old = (TD && TD.roster || []).filter(r => r.class_code === code);
-  const rows = []; groups.forEach((g, gi) => g.forEach((name, oi) => { const prev = old.find(o => nm(o.name) === nm(name)), pr = profiles.find(p => nm(p.name) === nm(name)); rows.push({ class_code: code, grp: gi + 1, ord: oi + 1, name, student: prev && prev.student || (pr ? pr.id : null), absent: false }) }));
+  const rows = []; groups.forEach((g, gi) => g.forEach((raw, oi) => { const mm = String(raw).match(/^(.*?)\s*[(（]([^)）]*)[)）]\s*$/), name = mm ? mm[1].trim() : String(raw).trim(), dept = mm ? mm[2].trim() : ''; const prev = old.find(o => nm(o.name) === nm(name)), pr = profiles.find(p => nm(p.name) === nm(name)); rows.push({ class_code: code, grp: gi + 1, ord: oi + 1, name, dept, student: prev && prev.student || (pr ? pr.id : null), absent: false }) }));
   if (!LIVE) { DEMO.d.roster = DEMO.d.roster.filter(r => r.class_code !== code).concat(rows); DEMO.save(); return }
   let r = await db.from('roster').delete().eq('class_code', code); if (r.error) throw r.error;
   if (rows.length) { r = await db.from('roster').insert(rows); if (r.error) throw r.error }
@@ -262,7 +280,7 @@ async function afterLogin() {
  if (err) { FAIL = 1; warn(err) }
  offerBackup();
  try { UI.step = +(localStorage.getItem('lw-simple-step-' + ME.id) || 0) } catch (e) { }
- await loadPeers(); await loadTimer(); if (UI.step === 4) { const L = await API.groupSummaries(); GSUM = L || []; UI.gsumMissing = L === null } render();
+ await loadPeers(); CROSTER = (await API.classRoster()) || []; await loadTimer(); if (UI.step === 4) { const L = await API.groupSummaries(); GSUM = L || []; UI.gsumMissing = L === null } render();
  setInterval(loadTimer, 20000); setInterval(ctPaint, 1000);
 }
 function drawWho() {
@@ -316,7 +334,7 @@ function navBtns() { const i = UI.step; return `<div class="row snav">${i > 0 ? 
 /* ---------- 0. 시작하기 ---------- */
 function v0() {
  return hero(0, '요약문 하나로 <b>AI 피드백</b>과 <b>동료 피드백</b>을 받고, 무엇을 받아들일지 스스로 판단해 <b>수정 계획</b>을 세웁니다. 수업은 60분 안에 끝납니다.', '오늘은 말하고, 듣고, 고를 줄 아는 사람이 되는 날입니다.')
-  + circuit() + `<div class="card"><h3>수업 전에 준비할 것 두 가지</h3>
+  + circuit() + rosterTable() + `<div class="card"><h3>수업 전에 준비할 것 두 가지</h3>
   <ol class="big"><li><b>내 글의 요약문</b> (A4 1장 가량) — 파일이나 메모장에 저장해 두세요.</li>
   <li><b>지정 동료 원문 검토 글</b> — 지정 동료(조에서 내 다음 순서)의 원문 전체를 읽고 <b>내용 · 구성 · 표현</b> 면에서 검토한 글. 4단계 ‘조 모임’ 화면에서 수업 전에 미리 올려도 됩니다.</li></ol>
   ${TARGET ? `<div class="notice i">👉 내 지정 동료: <b>${esc(TARGET.name)}</b> ${MYREV ? ` · 나를 검토하는 동료: <b>${esc(MYREV.name)}</b>` : ''}</div>` : `<div class="notice w">아직 조 편성에 내 이름이 연결되지 않았습니다. 교수자에게 알려 주세요.</div>`}</div>
@@ -600,14 +618,14 @@ async function resetPw(id, name) {
 /* 조 편성: 한 줄에 한 조, 화살표 순서대로 이름 */
 function rosterPage() {
  const L = TD.roster.slice().sort((a, b) => a.grp - b.grp || a.ord - b.ord), G = {}; L.forEach(r => (G[r.grp] = G[r.grp] || []).push(r));
- const txt = Object.keys(G).map(k => G[k].map(r => r.name).join(', ')).join('\n');
+ const txt = Object.keys(G).map(k => G[k].map(r => r.name + (r.dept ? `(${r.dept})` : '')).join(', ')).join('\n');
  const linked = id => TD.profiles.find(p => p.id === id);
  return `<section class="hero"><div class="htext"><span class="hstep">교수자</span><h2>👥 조 편성</h2><p class="lead">한 줄에 한 조씩, 화살표 순서대로 이름을 씁니다. 각 학생은 같은 조에서 <b>바로 다음 사람</b>의 원문을 검토하고, 조의 마지막 사람은 첫 사람을 검토합니다.</p></div></section>
  <div class="card"><h3>${esc((CLASSES.find(c => c.code === UI.tclass) || {}).name || UI.tclass || '')} 조 편성</h3>
- <textarea class="t" id="rosterIn" rows="10" placeholder="김가나, 이다라, 박마바, 최사아\n정자차, 한카타, 오파하, 윤가람">${esc(txt)}</textarea>
- <p class="hint">이름은 쉼표(,)로 구분합니다. 학생이 가입할 때 쓴 이름과 같으면 계정이 자동으로 연결됩니다. 저장하면 이 분반의 조 편성과 결석 표시가 새로 바뀝니다.</p>
+ <textarea class="t" id="rosterIn" rows="10" placeholder="김가나(기계공학과), 이다라(컴퓨터공학과), 박마바(건축공학과), 최사아(전기전자공학과), 정자차(인공지능학과)\n한카타(토목공학과), …">${esc(txt)}</textarea>
+ <p class="hint">이름은 쉼표(,)로 구분하고, 학과는 이름 뒤 괄호에 씁니다. 예: 김가나(기계공학과). 학생이 가입할 때 쓴 이름과 같으면 계정이 자동으로 연결됩니다. 저장하면 이 분반의 조 편성과 결석 표시가 새로 바뀝니다.</p>
  <div class="row"><button class="btn p" onclick="rosterSave()">💾 조 편성 저장</button></div></div>
- ${Object.keys(G).length ? `<div class="card"><h3>지금 조 편성</h3>${Object.keys(G).map(k => `<div class="rgrp"><b>${k}조</b> ${G[k].map(r => `<span class="rname ${r.absent ? 'abs' : ''} ${r.student && linked(r.student) ? '' : 'nolink'}" title="${r.student && linked(r.student) ? '가입함' : '아직 가입 안 함'}">${esc(r.name)}${r.absent ? ' (결석)' : ''}${r.student && linked(r.student) ? '' : ' ⚠'}</span>`).join('<span class="oarr">→</span>')}</div>`).join('')}
+ ${Object.keys(G).length ? `<div class="card"><h3>지금 조 편성</h3>${Object.keys(G).map(k => `<div class="rgrp"><b>${k}조</b> ${G[k].map(r => `<span class="rname ${r.absent ? 'abs' : ''} ${r.student && linked(r.student) ? '' : 'nolink'}" title="${r.student && linked(r.student) ? '가입함' : '아직 가입 안 함'}">${esc(r.name)}${r.dept ? `<small>(${esc(r.dept)})</small>` : ''}${r.absent ? ' (결석)' : ''}${r.student && linked(r.student) ? '' : ' ⚠'}</span>`).join('<span class="oarr">→</span>')}</div>`).join('')}
   <p class="hint">⚠ 표시는 아직 가입하지 않았거나 가입 이름이 다른 학생입니다. 이름을 고쳐 다시 저장하면 연결됩니다.</p>
   ${TD.profiles.filter(p => !TD.roster.some(r => r.student === p.id)).length ? `<p class="hint">가입했지만 조에 없는 학생: ${TD.profiles.filter(p => !TD.roster.some(r => r.student === p.id)).map(p => esc(p.name)).join(', ')}</p>` : ''}</div>` : ''}`;
 }
@@ -758,6 +776,16 @@ function groupsPage() {
   return `<div class="gcard"><div class="gh"><b>${k}조</b><span>${M.length}명${M.some(r => r.absent) ? ` · 결석 ${M.filter(r => r.absent).length}` : ''}</span><span class="gbar"><i style="width:${prog}%"></i></span><em>${prog}%</em></div>
    ${M.map(r => { const p = pf(r.student), i = act.indexOf(r), tgt = i >= 0 && act.length > 1 ? act[(i + 1) % act.length] : null;
     return `<div class="gm ${r.absent ? 'abs' : ''}"><div class="gmh"><span class="gord">${r.ord}</span>${p ? `<a href="#" onclick="UI.tpage='dash';UI.view='${p.id}';render();return false">${esc(r.name)}</a>` : `<span>${esc(r.name)}</span>`}${tgt ? `<span class="garr">→ ${esc(tgt.name)}</span>` : r.absent ? '<span class="garr">결석</span>' : ''}<button class="mini ${r.absent ? 'on' : ''}" onclick="absToggle(${r.grp},${r.ord},${!r.absent})">${r.absent ? '결석' : '출석'}</button></div>${dots(r)}</div>` }).join('')}</div>` }).join('')}</div>`;
+}
+
+function rosterTable() {
+ const L = CROSTER; if (!L.length) return '';
+ const G = {}; L.forEach(r => (G[r.grp] = G[r.grp] || []).push(r));
+ const myG = (GROUP[0] || {}).grp, nm = r => `${esc(r.name)}${r.dept ? `<small>(${esc(r.dept)})</small>` : ''}`;
+ return `<div class="card"><h3>👥 조 편성표 <span class="hint">${L.length}명 · ${Object.keys(G).length}개 조</span></h3>
+ <p class="hint">화살표(→) 방향으로 <b>앞 사람이 뒤 사람의 원문을 검토</b>해 피드백합니다. 각 조의 <b>마지막 사람은 첫 사람</b>에게 피드백합니다(↩). <b>피드백할 사람이 결석하면 그다음 사람</b>에게 피드백합니다. 결석은 교수자가 표시하며, 표시하면 지정 동료가 자동으로 바뀝니다.</p>
+ <div class="rtab">${Object.keys(G).map(k => { const M = G[k]; return `<div class="rrow ${+k === myG ? 'mine' : ''}"><b class="rg">${k}조${+k === myG ? '<i>우리 조</i>' : ''}</b><div class="rchain">${M.map((r, i) => `<span class="rp ${r.absent ? 'abs' : ''} ${GROUP.some(g => g.student === ME.id && g.name === r.name) ? 'me' : ''} ${TARGET && TARGET.name === r.name && +k === myG ? 'tg' : ''}">${nm(r)}</span>${i < M.length - 1 ? '<span class="ra">→</span>' : ''}`).join('')}<span class="rback" title="마지막 사람은 첫 사람에게">↩ ${esc(M[0].name)}</span></div>${(() => { const A = M.filter(r => !r.absent); return M.some(r => r.absent) && A.length > 1 ? `<div class="rtoday">결석: ${M.filter(r => r.absent).map(r => esc(r.name)).join(', ')} → <b>오늘 피드백 순서</b> ${A.map(r => esc(r.name)).join(' → ')} ↩ ${esc(A[0].name)}</div>` : '' })()}</div>` }).join('')}</div>
+ ${TARGET ? `<p class="hint" style="margin-top:8px">🟦 <b>나</b> · 🟨 <b>내가 피드백할 지정 동료(${esc(TARGET.name)})</b></p>` : ''}</div>`;
 }
 
 boot();

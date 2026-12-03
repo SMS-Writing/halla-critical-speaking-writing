@@ -278,4 +278,14 @@ $$;
 revoke all on function public.s2_group_summaries() from public, anon;
 grant execute on function public.s2_group_summaries() to authenticated;
 
+
+-- 시작하기 화면의 조 편성표: 우리 분반 전체 조와 순서(이름·학과·결석)
+create or replace function public.s2_class_roster() returns table(grp int, ord int, name text, dept text, absent boolean)
+language sql stable security definer set search_path = public as $$
+  select r.grp, r.ord, r.name, r.dept, r.absent from public.roster r
+   where r.class_code = public.my_class() order by r.grp, r.ord;
+$$;
+revoke all on function public.s2_class_roster() from public, anon;
+grant execute on function public.s2_class_roster() to authenticated;
+
 notify pgrst, 'reload schema';
