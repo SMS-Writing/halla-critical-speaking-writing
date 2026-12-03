@@ -121,3 +121,9 @@ body.haspres #ctpill{bottom:auto;top:calc(130px + env(safe-area-inset-top))}
 @media(max-width:640px){.launch{flex-direction:column;text-align:center}.launch svg{width:130px}}
 @media (prefers-reduced-motion:reduce){.cflow,.cled,.cbulb,.rk,.fire,.twk{animation:none}}
 #flow{padding:0}
+.noteform{border:1px dashed var(--h-blue);background:#f5fbfe;border-radius:12px;padding:10px 12px;margin-top:8px}
+.noteform select{max-width:260px}.noteform textarea{width:100%;font-size:16px;min-height:96px}
+.noteadd{width:100%;margin-top:8px;padding:10px}
+@media(min-width:641px){.noteadd{width:auto}}
+/* 휴대폰: 글 쓸 자리를 넓히려고 위쪽 머리는 따라오지 않게, 단계 메뉴만 위에 붙음 */
+@media(max-width:640px){header{position:static}#flow{top:0}}

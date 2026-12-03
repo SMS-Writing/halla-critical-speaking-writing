@@ -446,8 +446,9 @@ function v4() {
   <div class="card"><h3>📝 내 차례에 들은 피드백 기록</h3>
   <p class="hint">동료가 말하는 동안 들은 것을 짧게 적으세요. 누가 말했는지 고르고 ‘기록 추가’를 누릅니다. 집에서 이 기록마다 수용 여부를 정합니다.</p>
   ${W.notes.map((n, j) => `<div class="note"><span class="who">${esc(n.whoName || '조원')}</span><span class="nt">${br(n.text)}</span><button class="btn s" onclick="noteDel(${j})">삭제</button></div>`).join('')}
-  <div class="row" style="align-items:flex-start;gap:6px"><select class="t" id="noteWho" style="max-width:160px">${GROUP.filter(g => g.student !== ME.id).map(g => `<option value="${g.student || ''}|${esc(g.name)}">${esc(g.name)}${MYREV && g.student === MYREV.student ? ' (지정 동료)' : ''}</option>`).join('')}<option value="|조원">기타</option></select>
-  <textarea class="t" id="noteIn" rows="2" placeholder="예: 반론에 대한 반박이 약하다. 통계 자료를 더하면 좋겠다." style="flex:1"></textarea><button class="btn p" onclick="noteAdd()">＋ 기록 추가</button></div></div>`;
+  <div class="noteform"><label class="f">누가 말했나요?</label><select class="t" id="noteWho">${GROUP.filter(g => g.student !== ME.id).map(g => `<option value="${g.student || ''}|${esc(g.name)}">${esc(g.name)}${MYREV && g.student === MYREV.student ? ' (지정 동료)' : ''}</option>`).join('')}<option value="|조원">기타</option></select>
+  <label class="f">들은 내용</label><textarea class="t" id="noteIn" rows="4" placeholder="예: 반론에 대한 반박이 약하다. 통계 자료를 더하면 좋겠다."></textarea>
+  <button class="btn p noteadd" onclick="noteAdd()">＋ 기록 추가</button></div></div>`;
 }
 function revHTML(r) { return [['content', '내용'], ['structure', '구성'], ['expression', '표현'], ['body', '검토 글']].filter(([k]) => len(r[k])).map(([k, l]) => `<div class="rvk"><b>${l}</b><div>${br(r[k])}</div></div>`).join('') || '<span class="hint">(비어 있음)</span>' }
 async function loadTD(el) { const d = TDRAFT[0]; el.querySelector('.dbody').innerHTML = br(await API.draftBody(d.id)) }
