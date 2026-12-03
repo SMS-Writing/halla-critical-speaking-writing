@@ -44,7 +44,7 @@ const HELP = [[5, '아주 도움이 됨'], [4, '도움이 됨'], [3, '보통'], 
 /* ================= 상태 ================= */
 let CROSTER = [], GSUM = [], db = null, ME = null, W = null, GROUP = [], TARGET = null, MYREV = null, TDRAFT = null, REVS = { given: null, recv: [] }, RATES = [], PLAN = null, CLASSES = [], TD = null;
 const UI = { presMin: true, step: 0, tpage: 'dash', tclass: null, view: null, sOpen: true };
-const blankWork = () => ({ talk: {}, note: '', note_at: null, summary: '', summary_name: '', summary_at: null, ai: { text: '', items: [] }, notes: [], peer: {}, plan: { what: '', how: '', when: '', done: false, at: null }, status: '진행 중' });
+const blankWork = () => ({ summary_hist: [], talk: {}, note: '', note_at: null, summary: '', summary_name: '', summary_at: null, ai: { text: '', items: [] }, notes: [], peer: {}, plan: { what: '', how: '', when: '', done: false, at: null }, status: '진행 중' });
 
 /* ================= 체험 모드 저장소 ================= */
 const DKEY = 'lw-halla-demo-v2';
@@ -415,22 +415,26 @@ function v1() {
  const draft = d != null ? d : (UI.sumEditing ? W.summary : '');
  return hero(1, '보고서 초고를 <b>A4 1장 가량</b>으로 요약한 글을 <b>통째로</b> 올립니다. <b>수업 전(1차 기한)</b>에 올려 두고, 수업 시간에는 확인만 합니다.', '첫 독자는 AI, 다음 독자는 동료입니다.')
   + `<div class="card"><h3>내 요약문 ${has ? `<span class="badge ok">공개됨</span>` : `<span class="badge wip">아직 안 올림</span>`}</h3>
-  ${has ? `<div class="substat good">✅ <b>요약문을 올렸습니다.</b> ${esc(fmt(W.summary_at))} · <b>우리 조 동료와 교수자에게 공개</b>되었습니다. 조 모임 때 조원 화면에 이 요약문이 뜹니다.</div>` : ''}
+  ${has ? (UI.sumSave === 'saving' ? '<div class="substat wait">⏳ 올리는 중입니다… 창을 닫지 마세요.</div>' : UI.sumSave === 'fail' ? '<div class="substat bad">⚠ <b>아직 서버에 올라가지 않았습니다.</b> 인터넷 연결을 확인하세요. 자동으로 다시 시도합니다.</div>' : `<div class="substat good">✅ <b>요약문이 올라갔습니다.</b> ${esc(fmt(W.summary_at))} · ${(W.summary_hist || []).length > 1 ? `<b>${W.summary_hist.length}번째 제출</b>(가장 최근 것이 보입니다) · ` : ''}<b>우리 조 동료와 교수자에게 공개</b>되었습니다.</div>`) : '<div class="substat wait">○ <b>아직 올리지 않았습니다.</b> 아래에 쓰고 ‘요약문 올리기’를 누르세요.</div>'}
   ${SAVEHINT('요약문은')}
   ${has && !editing ? `<div class="sumbox">${br(W.summary)}</div><p class="hint">${W.summary.length.toLocaleString()}자${W.summary_name ? ' · ' + esc(W.summary_name) : ''}</p>
-   <div class="row"><button class="btn" onclick="sumEdit()">✏️ 고쳐서 다시 올리기</button><button class="btn" onclick="sumCancel()">🗑 올린 요약문 취소</button></div>`
-   : `${has ? '<div class="notice i">고치는 중입니다. <b>다시 올리기 전까지는 원래 올린 요약문이 그대로 공개</b>되어 있습니다.</div>' : ''}
+   <div class="row"><button class="btn" onclick="sumEdit()">✏️ 고쳐서 다시 올리기</button></div>
+   ${(W.summary_hist || []).length > 1 ? `<details class="chkd"><summary>📜 이전 제출 ${W.summary_hist.length - 1}개 보기</summary>${W.summary_hist.slice(0, -1).map((h, k) => `<div class="revshow"><b>${k + 1}번째 제출</b> <span class="hint">${esc(fmt(h.at))} · ${(h.text || '').length.toLocaleString()}자</span><div style="margin-top:4px">${br(h.text)}</div></div>`).reverse().join('')}</details>` : ''}`
+   : `${has ? '<div class="notice i">고치는 중입니다. <b>다시 올리기 전까지는 지금 올라가 있는 요약문이 그대로 공개</b>되어 있습니다. 다시 올리면 새 제출이 맨 위에 보이고, 이전 제출은 기록으로 남습니다.</div>' : ''}
    <textarea class="t" id="sumIn" rows="14" placeholder="요약문 전체를 붙여 넣으세요. 쓰는 동안은 이 기기에만 임시 저장되고, ‘올리기’를 눌러야 공개됩니다." oninput="sumTyping(this.value)">${esc(draft)}</textarea>
    <p class="hint" style="margin:4px 0 0">📁 파일 이름: <code>${esc(fnames()[0][1])}</code></p>
    <div class="sumstate" id="sumState">${draft.trim() ? '📝 <b>임시 저장됨</b> · 이 기기에만 저장되어 <b>아직 아무에게도 공개되지 않았습니다.</b>' : ''}</div>
    <div class="row" style="margin-top:8px"><button class="btn p" onclick="sumUp()">⬆ ${has ? '고친 요약문 다시 올리기' : '요약문 올리기'}</button><label class="btn">📂 파일에서 불러오기 (.docx · .hwpx · .pdf · .txt)<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="sumFile(this.files[0])"></label>
-   ${has ? '<button class="btn" onclick="sumEditCancel()">고치기 취소</button>' : ''}${UI.undo ? '<button class="btn" onclick="sumUndo()">↩ 방금 취소한 요약문 되살리기</button>' : ''}</div>`}</div>`;
+   ${has ? '<button class="btn" onclick="sumEditCancel()">고치기 그만두기</button>' : ''}</div>`}</div>`;
 }
-function sumUp() {
+async function sumUp() {
  const v = ($('#sumIn').value || '').trim(); if (!v) return toast('요약문이 비어 있습니다.');
- if (!confirm(`이 요약문을 ${len(W.summary) ? '다시 ' : ''}올릴까요?\n\n(${v.length.toLocaleString()}자) “${v.slice(0, 80)}${v.length > 80 ? '…' : ''}”\n\n올리면 우리 조 동료와 교수자에게 공개됩니다. 올린 뒤에도 고치거나 취소할 수 있습니다.`)) return;
- W.summary = v; W.summary_at = new Date().toISOString(); UI.sumEditing = false; sumDraftSet(''); clr('sumIn'); save('summary', 'summary_name', 'summary_at'); render();
- toast('✅ 요약문을 올렸습니다. 우리 조 동료와 교수자에게 공개되었습니다.'); scrollTo({ top: 0, behavior: 'smooth' });
+ const n = (W.summary_hist || []).length + 1;
+ if (!confirm(`이대로 올릴까요?${n > 1 ? ` (${n}번째 제출)` : ''}\n\n(${v.length.toLocaleString()}자) “${v.slice(0, 80)}${v.length > 80 ? '…' : ''}”\n\n올리면 우리 조 동료와 교수자에게 공개됩니다.\n올린 요약문은 취소할 수 없고, 다시 올리면 가장 최근 것이 보입니다.`)) return;
+ const at = new Date().toISOString(); W.summary_hist = (W.summary_hist || []).concat([{ text: v, at, name: W.summary_name || '' }]);
+ W.summary = v; W.summary_at = at; UI.sumEditing = false; sumDraftSet(''); clr('sumIn'); UI.sumSave = 'saving'; save('summary', 'summary_name', 'summary_at', 'summary_hist'); render(); scrollTo({ top: 0, behavior: 'smooth' });
+ await flush(); UI.sumSave = FAIL ? 'fail' : 'ok'; render();
+ toast(FAIL ? '⚠ 아직 올라가지 않았습니다. 인터넷 연결을 확인하세요.' : `✅ 요약문이 올라갔습니다${n > 1 ? ` (${n}번째 제출)` : ''}. 우리 조 동료와 교수자에게 공개되었습니다.`);
 }
 async function sumFile(f) { if (!f) return; try { const t = (await readAnyFile(f)).trim(); if (!t) return toast('내용이 비어 있습니다.'); W.summary_name = f.name; UI.sumEditing = len(W.summary) > 0; sumDraftSet(t); render(); toast('파일 내용을 불러왔습니다. 확인한 뒤 ‘올리기’를 누르면 공개됩니다.') } catch (e) { toast(e.message) } }
 function sumCancel() { if (!confirm('올린 요약문을 취소할까요?\n취소하면 동료와 교수자에게 더 이상 보이지 않습니다. 방금 취소한 것은 ‘되살리기’로 한 번 되돌릴 수 있습니다.')) return; UI.undo = { s: W.summary, n: W.summary_name, a: W.summary_at }; sumDraftSet(W.summary); W.summary = ''; W.summary_name = ''; W.summary_at = null; save('summary', 'summary_name', 'summary_at'); render(); toast('요약문 공개를 취소했습니다. 쓴 내용은 임시 저장되어 있습니다.') }
