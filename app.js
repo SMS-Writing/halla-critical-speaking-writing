@@ -693,13 +693,35 @@ function circuit() {
  <p class="hint" style="margin:2px 0 6px">단계를 마칠 때마다 칩에 불이 들어오고 전류가 흐릅니다. 여섯 칩을 모두 켜면 전구가 켜집니다. 칩을 누르면 그 단계로 갑니다.</p>
  <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="진행 상황 ${ok}/${n}"><rect width="${W}" height="${H}" rx="16" fill="${C.bg}"/>${deco}${tr}${lit}${chips}${bulbSvg}</svg></div>`;
 }
-function rocket() { return `<div class="launch"><svg viewBox="0 0 240 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
- <rect width="240" height="200" rx="18" fill="#2e2a6b"/>${[[30, 30], [200, 40], [60, 150], [180, 140], [120, 22], [215, 100], [22, 95]].map(([x, y], i) => `<circle class="twk" style="animation-delay:${i * .3}s" cx="${x}" cy="${y}" r="${i % 3 ? 2 : 3}" fill="#b5e2f7"/>`).join('')}
- <path d="M0 178 C60 168 180 168 240 178 V200 H0 Z" fill="#3b3684"/>
- <g class="rk"><path d="M120 34 C140 52 146 84 142 118 H98 C94 84 100 52 120 34 Z" fill="#fff"/><circle cx="120" cy="76" r="12" fill="#00a9e0" stroke="#2e2a6b" stroke-width="4"/>
- <path d="M98 100 L82 128 L98 122 Z M142 100 L158 128 L142 122 Z" fill="#00a9e0"/><path d="M108 118 H132 L128 128 H112 Z" fill="#bdbec0"/>
- <path class="fire" d="M112 128 C114 146 120 158 120 162 C120 158 126 146 128 128 Z" fill="#cdb06a"/></g></svg>
- <div><h3 style="margin:0 0 4px">🚀 발사 성공! 수정 계획을 제출했습니다</h3><p class="hint" style="margin:0">이제 계획대로 글을 고쳐 쓸 차례입니다. 고칠 점이 생기면 고쳐서 다시 제출해도 됩니다.</p></div></div>` }
+function rocket() { // 제출 축하: 자율주행 차가 목표 지점에 도착하고, 크레인이 '수정 계획' 블록을 올려 건물을 완성 (직접 그린 SVG)
+ return `<div class="launch"><svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2a6b"/><stop offset="1" stop-color="#3f4a9a"/></linearGradient></defs>
+ <rect width="320" height="200" rx="18" fill="url(#sky)"/>
+ ${[[30, 26], [96, 18], [250, 22], [290, 46], [160, 30]].map(([x, y], i) => `<circle class="twk" style="animation-delay:${i * .35}s" cx="${x}" cy="${y}" r="1.8" fill="#b5e2f7"/>`).join('')}
+ <!-- 도시와 짓는 중인 건물 -->
+ <rect x="20" y="92" width="26" height="60" fill="#4b5aa8"/><rect x="50" y="78" width="22" height="74" fill="#55639f"/><rect x="232" y="86" width="30" height="66" fill="#4b5aa8"/><rect x="266" y="100" width="34" height="52" fill="#55639f"/>
+ ${[26, 34, 56, 64, 238, 248, 272, 286].map((x, i) => `<rect x="${x}" y="${96 + (i % 3) * 16}" width="5" height="7" fill="#b5e2f7" opacity=".7"/>`).join('')}
+ <rect x="118" y="104" width="44" height="48" fill="#bdbec0"/><rect x="118" y="104" width="44" height="4" fill="#9a9ca8"/>
+ ${[124, 136, 148].map(x => `<rect x="${x}" y="114" width="7" height="9" fill="#2e2a6b" opacity=".55"/><rect x="${x}" y="130" width="7" height="9" fill="#2e2a6b" opacity=".55"/>`).join('')}
+ <!-- 타워 크레인 -->
+ <path d="M196 152 V40 M190 152 V40 M190 40 H202 M196 44 L180 30 H246 M180 30 H146 M196 40 L176 30 M196 40 L226 30" stroke="#cdb06a" stroke-width="3" fill="none" stroke-linejoin="round"/>
+ ${[52, 66, 80, 94, 108, 122, 136].map(y => `<path d="M190 ${y} L202 ${y + 12} M202 ${y} L190 ${y + 12}" stroke="#cdb06a" stroke-width="1.5"/>`).join('')}
+ <rect x="238" y="30" width="12" height="10" fill="#7a7a7c"/>
+ <g class="hook"><path d="M154 30 V58" stroke="#e7e8ee" stroke-width="1.5"/><rect x="128" y="58" width="52" height="22" rx="3" fill="#00a9e0"/><text x="154" y="73" text-anchor="middle" font-size="10" font-weight="800" fill="#fff" font-family="Pretendard Variable,sans-serif">수정 계획</text></g>
+ <!-- 도로 -->
+ <path d="M0 152 H320 V200 H0 Z" fill="#23214f"/><path d="M0 174 H320" stroke="#cdb06a" stroke-width="3" stroke-dasharray="16 12" class="lane"/>
+ <!-- 도착 깃발 -->
+ <path d="M296 152 V118" stroke="#e7e8ee" stroke-width="2.5"/><g transform="translate(296 118)">${[0, 1, 2, 3].map(i => [0, 1].map(j => `<rect x="${i * 5}" y="${j * 5}" width="5" height="5" fill="${(i + j) % 2 ? '#2e2a6b' : '#fff'}"/>`).join('')).join('')}</g>
+ <!-- 자율주행 차 -->
+ <g class="car">
+  <path class="wave" d="M262 160 a10 10 0 0 1 0 14" stroke="#00a9e0" stroke-width="2.5" fill="none"/><path class="wave w2" d="M268 154 a18 18 0 0 1 0 26" stroke="#00a9e0" stroke-width="2.5" fill="none"/><path class="wave w3" d="M274 148 a26 26 0 0 1 0 38" stroke="#00a9e0" stroke-width="2" fill="none"/>
+  <path d="M196 176 H256 a4 4 0 0 0 4 -4 V166 a6 6 0 0 0 -5 -6 L242 157 L232 146 H212 L202 157 L198 158 a4 4 0 0 0 -4 4 V172 a4 4 0 0 0 2 4 Z" fill="#fff"/>
+  <path d="M214 149 H230 L238 157 H206 Z" fill="#b5e2f7"/><rect x="218" y="141" width="8" height="5" rx="2" fill="#00a9e0"/>
+  <circle cx="210" cy="177" r="7" fill="#2e2a6b" stroke="#bdbec0" stroke-width="3"/><circle cx="246" cy="177" r="7" fill="#2e2a6b" stroke="#bdbec0" stroke-width="3"/>
+  <rect x="254" y="163" width="5" height="4" rx="1" fill="#cdb06a"/>
+ </g></svg>
+ <div><h3 style="margin:0 0 4px">🏁 목표 지점 도착! 수정 계획을 제출했습니다</h3><p class="hint" style="margin:0">설계도가 완성됐습니다. 이제 계획대로 글을 고쳐 쓸 차례입니다. 고칠 점이 생기면 고쳐서 다시 제출해도 됩니다.</p></div></div>`;
+}
 
 function fbTable(w, recv, nm) {
  w = w || W; const A = (w.ai || {}).items || [], P = []; (recv || REVS.recv || []).forEach(r => P.push({ key: 'rev:' + r.reviewer, who: (nm || nameOf)(r.reviewer), label: '지정 동료 검토 글', html: revHTML(r) })); (w.notes || []).forEach(n => P.push({ key: 'note:' + n.id, who: n.whoName || '조원', label: '조 모임에서 들은 말', html: br(n.text) })); const vc = v => v === '수용' ? 'v-ok' : v === '부분 수용' ? 'v-part' : v ? 'v-hold' : 'v-none';
