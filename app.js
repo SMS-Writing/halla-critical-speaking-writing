@@ -29,7 +29,7 @@ const ORDER = [7, 0, 1, 2, 3, 4, 5, 6]; // 화면 순서: 준비(7) → 시작(0
 const stepNo = i => i === 7 ? '📢' : i === 0 ? '★' : String(i);
 const PLAN60 = [ // 수업 타이머 프리셋 (합계 60분)
  ['접속·안내', 3], ['요약문 올리기', 3], ['AI에게 검토받기', 8], ['수용 여부 정하기', 6], ['조별로 모이기', 1], ['조 모임', 35], ['정리·집에서 할 일', 4]];
-const SEGS = [['🎤 발표: 요약문 · AI 피드백 · 수용 여부', 120], ['📝 지정 동료: 준비한 검토 글로 피드백', 180], ['💬 나머지 조원: 떠오른 생각', 120]];
+const SEGS = [['🎤 발표: 요약문 · AI 피드백 · 수용 여부', 180], ['📝 지정 토론자: 준비한 피드백', 120], ['💬 나머지 조원: 떠오른 생각', 120]];
 const VERD = ['수용', '부분 수용', '보류'];
 const AIVERD = ['수용', '부분 수용', '보류']; // 생성형 AI 지적에 대한 판단 (3단계에서 고름)
 const av = v => v === '거부' ? '보류' : v;
@@ -355,7 +355,7 @@ function v0() {
   <tr><td>6–14분</td><td>② AI에게 검토받기</td><td>프롬프트 복사 → AI에 붙여 넣기 → 지적을 내 말로 정리</td></tr>
   <tr><td>14–20분</td><td>③ 수용 여부 정하기</td><td>AI 지적마다 수용 · 부분 수용 · 보류와 이유</td></tr>
   <tr><td>20–21분</td><td>조별로 모이기</td><td>5명이 한 조</td></tr>
-  <tr><td>21–56분</td><td>④ 조 모임</td><td>1인 7분 × 5명: 발표 2분 → 지정 동료 3분 → 나머지 조원 2분</td></tr>
+  <tr><td>21–56분</td><td>④ 조 모임</td><td>1인 7분 × 5명: 발표 3분 → 지정 토론자 2분 → 나머지 조원 2분</td></tr>
   <tr><td>56–60분</td><td>정리</td><td>집에서 할 일 확인</td></tr>
   <tr><td>집에서</td><td>⑤ ⑥</td><td>받은 피드백 수용 여부 · 도움 정도 평가 → 수정 계획 제출</td></tr></table></div>
   <div class="card"><h3>꼭 지킬 것</h3><ul>
@@ -382,17 +382,18 @@ function vPrep() {
     <li><a href="#" onclick="go(4);return false">④ 조 모임</a> 화면의 ‘지정 동료에게 줄 검토 글’에 올립니다. 보고서 초고 검토 항목을 참고하세요.</li></ul></div></div>
    <div class="tl"><b class="tlb t3">수업 전날</b><div><b>모두 올라왔는지 확인</b> — 원문 · 요약문 · 피드백 글. 수업 시간에는 새로 쓰지 않고 바로 시작합니다.</div></div>
   </div>
+  ${fnameBox()}
   <p class="hint">두 기한 사이에 며칠 시차를 두는 이유: 동료가 내 원문을 미리 읽고 피드백 글을 쓸 시간이 필요하기 때문입니다. 정확한 날짜는 교수자 공지를 따르세요.</p>
 
   <h4 style="margin:14px 0 4px">📄 내 원문(초고) 올리기</h4>
   ${myD.length ? myD.map(d => `<div class="row mydr" style="justify-content:space-between;margin:4px 0"><span>📄 ${esc(d.file_name || d.title || '원문')} · ${esc(fmt(d.created_at))}</span>${d.uploaded_by === ME.id ? `<button class="btn s" onclick="myDraftDel('${d.id}')">🗑 취소</button>` : '<span class="hint">교수자가 올림</span>'}</div>`).join('') : '<p class="hint">아직 올린 원문이 없습니다.</p>'}
   <label class="btn ${myD.length ? '' : 'p'}">⬆ 원문 파일 올리기 (.docx · .hwpx · .pdf · .txt)<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="myDraftUp(this.files[0])"></label>
-  <p class="hint">다시 올리면 새 파일이 먼저 보입니다. 올린 원문은 <b>지정 동료와 교수자</b>가 읽습니다.</p></div>
+  <p class="hint">📁 파일 이름: <code>${esc(fnames()[1][1])}</code> · 다시 올리면 새 파일이 먼저 보입니다. 올린 원문은 <b>지정 동료와 교수자</b>가 읽습니다.</p></div>
 
   <div class="card"><h3>③ 수업 흐름 미리 보기 <span class="hint">· 지난 시간에 안내</span></h3>
   <div class="flowmini">
    <div><b>혼자 · 20분</b><span>요약문 확인 → AI에게 요약문 검토받기 → 지적마다 수용 · 부분 수용 · 보류와 이유</span></div>
-   <div><b>조별 · 35분</b><span>1인 7분: 내 요약문과 AI 피드백 발표 2분 → 지정 동료가 준비한 피드백 3분 → 나머지 조원 2분 (들은 피드백은 바로 기록)</span></div>
+   <div><b>조별 · 35분</b><span>1인 7분: 내 요약문과 AI 피드백 발표 3분 → 지정 토론자가 준비한 피드백 2분 → 나머지 조원 2분 (들은 피드백은 바로 기록)</span></div>
    <div><b>집에서</b><span>받은 피드백 수용 여부 · 도움 정도 평가 → 수정 계획 제출</span></div></div></div>
 `;
 }
@@ -420,6 +421,7 @@ function v1() {
    <div class="row"><button class="btn" onclick="sumEdit()">✏️ 고쳐서 다시 올리기</button><button class="btn" onclick="sumCancel()">🗑 올린 요약문 취소</button></div>`
    : `${has ? '<div class="notice i">고치는 중입니다. <b>다시 올리기 전까지는 원래 올린 요약문이 그대로 공개</b>되어 있습니다.</div>' : ''}
    <textarea class="t" id="sumIn" rows="14" placeholder="요약문 전체를 붙여 넣으세요. 쓰는 동안은 이 기기에만 임시 저장되고, ‘올리기’를 눌러야 공개됩니다." oninput="sumTyping(this.value)">${esc(draft)}</textarea>
+   <p class="hint" style="margin:4px 0 0">📁 파일 이름: <code>${esc(fnames()[0][1])}</code></p>
    <div class="sumstate" id="sumState">${draft.trim() ? '📝 <b>임시 저장됨</b> · 이 기기에만 저장되어 <b>아직 아무에게도 공개되지 않았습니다.</b>' : ''}</div>
    <div class="row" style="margin-top:8px"><button class="btn p" onclick="sumUp()">⬆ ${has ? '고친 요약문 다시 올리기' : '요약문 올리기'}</button><label class="btn">📂 파일에서 불러오기 (.docx · .hwpx · .pdf · .txt)<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="sumFile(this.files[0])"></label>
    ${has ? '<button class="btn" onclick="sumEditCancel()">고치기 취소</button>' : ''}${UI.undo ? '<button class="btn" onclick="sumUndo()">↩ 방금 취소한 요약문 되살리기</button>' : ''}</div>`}</div>`;
@@ -503,7 +505,7 @@ function aiVerd(j, v) { W.ai.items[j].v = v; save('ai'); render() }
 const TIMER = { seg: 0, left: SEGS[0][1], run: false, h: null, end: 0, who: 0 };
 function v4() {
  const order = GROUP.filter(g => !g.absent), pr = presenter(), role = myRole();
- return hero(4, '조원이 돌아가며 1명씩 <b>7분</b>: 발표 2분 → 지정 토론자 3분 → 나머지 토론자 2분. 발표자를 고르면 <b>내 역할에 맞는 화면</b>이 나옵니다.', '말로 설명하면 흐릿한 곳이 스스로 들립니다.')
+ return hero(4, '조원이 돌아가며 1명씩 <b>7분</b>: 발표 3분 → 지정 토론자 2분 → 나머지 토론자 2분. 발표자를 고르면 <b>내 역할에 맞는 화면</b>이 나옵니다.', '말로 설명하면 흐릿한 곳이 스스로 들립니다.')
   + (REVS.missing ? '<div class="notice w">교수자가 설정(SQL)을 마치면 검토 글을 올릴 수 있습니다.</div>' : '')
   + `<div class="card meetbar">${order.length ? `<div class="order">${order.map((g, i) => `<button class="ochip ${TIMER.who === i ? 'on' : ''} ${g.student === ME.id ? 'me' : ''}" onclick="TIMER.who=${i};tReset();render()">${i + 1}. ${esc(g.name)}${g.student === ME.id ? ' (나)' : ''}</button>`).join('<span class="oarr">→</span>')}${order.length > 1 ? `<span class="oarr">→</span><span class="ochip ghost">${esc(order[0].name)} <em>다시 첫 사람</em></span>` : ''}</div>` : '<p class="hint">조 편성이 아직 없습니다. 교수자에게 알려 주세요.</p>'}
   ${pr ? `<div class="rolebar r-${role}"><span>지금 발표: <b>${esc(pr.name)}</b></span><span class="rolebadge">${{ me: '🎤 나는 발표자', des: '📝 나는 지정 토론자', gen: '💬 나는 토론자' }[role]}</span></div>` : ''}
@@ -523,12 +525,12 @@ function rolePanel(role, pr) {
  const draftBox = () => `<div class="card"><h3>📄 ${esc(pr.name)}의 원문</h3>${(UI.pdraft || {})[pr.student] === undefined ? (loadPDraft(pr), '<p class="hint">불러오는 중…</p>') : (UI.pdraft[pr.student] ? `<div class="dbody pdraft">${br(UI.pdraft[pr.student])}</div>` : '<p class="hint">홈페이지에 올라온 원문이 없습니다. LMS에서 확인하세요.</p>')}</div>`;
  if (role === 'me') {
   const recv = (REVS.recv || []).find(r => MYREV && r.reviewer === MYREV.student) || (REVS.recv || [])[0];
-  return `<div class="roleintro r-me">🎤 <b>발표자 화면</b> · 내 요약문을 읽고 AI 피드백과 수용 여부를 소개하세요(2분). 이어서 지정 토론자와 조원의 말을 들으며 아래에 기록합니다.</div>`
+  return `<div class="roleintro r-me">🎤 <b>발표자 화면</b> · 내 요약문을 읽고 AI 피드백과 수용 여부를 소개하세요(3분). 이어서 지정 토론자와 조원의 말을 들으며 아래에 기록합니다.</div>`
    + sumBox('📖 내 발표문 (요약문)')
    + `<div class="card"><h3>📥 지정 토론자${MYREV ? `(${esc(MYREV.name)})` : ''}가 써 준 글</h3>${recv ? `<div class="revshow">${revHTML(recv)}</div>` : '<p class="hint">아직 올라오지 않았습니다.</p>'}</div>`
    + `<div class="card"><h3>📝 들은 피드백 기록</h3>${notesBox()}</div>`;
  }
- if (role === 'des') return `<div class="roleintro r-des">📝 <b>지정 토론자 화면</b> · 발표를 들은 뒤 내가 준비한 검토 글을 바탕으로 3분 동안 피드백하세요.</div>`
+ if (role === 'des') return `<div class="roleintro r-des">📝 <b>지정 토론자 화면</b> · 발표를 들은 뒤 내가 준비한 검토 글을 바탕으로 2분 동안 피드백하세요.</div>`
   + `<div class="card"><h3>✍️ 내가 쓴 검토 글</h3>${reviewBox(true)}</div>` + memo() + draftBox() + sumBox('📖 ' + esc(pr.name) + '의 요약문');
  return `<div class="roleintro r-gen">💬 <b>토론자 화면</b> · 요약문과 원문을 보며 듣고, 지정 토론자 다음 2분 동안 떠오른 생각을 말해 주세요.</div>`
   + sumBox('📖 ' + esc(pr.name) + '의 요약문') + memo() + draftBox();
@@ -543,7 +545,7 @@ function reviewBox(short) {
    ${SAVEHINT('검토 글은')}
    ${myRev ? `<div class="revshow">${revHTML(myRev)}</div><div class="row"><button class="btn" onclick="revEdit()">✏️ 고쳐서 다시 올리기</button><button class="btn" onclick="revDel()">🗑 올린 검토 글 취소</button></div>`
     : `${['content', 'structure', 'expression'].map(k => `<label class="f">${{ content: '내용', structure: '구성', expression: '표현' }[k]} 면</label><textarea class="t" id="rv_${k}" rows="4" placeholder="${{ content: '주장과 근거가 충분한가, 빠진 논증은 없는가', structure: '흐름과 단락 배열이 자연스러운가', expression: '모호하거나 주관적인 표현, 문장 호응' }[k]}">${esc((UI.revDraft || {})[k] || '')}</textarea>`).join('')}
-     <div class="row" style="margin-top:8px"><button class="btn p" onclick="revUp()">⬆ 검토 글 올리기</button><label class="btn">📂 파일로 올리기<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="revFile(this.files[0])"></label></div>`}` : '<p class="hint">지정 동료가 정해지면 여기에 나타납니다.</p>'}</div>`.replace(/<\/div>\s*$/, '');
+     <div class="row" style="margin-top:8px"><button class="btn p" onclick="revUp()">⬆ 검토 글 올리기</button><label class="btn">📂 파일로 올리기<input type="file" hidden accept=".docx,.hwpx,.pdf,.txt,.md,.hwp" onchange="revFile(this.files[0])"></label></div><p class="hint" style="margin:4px 0 0">📁 파일로 올릴 때 이름: <code>${esc(fnames()[2][1])}</code></p>`}` : '<p class="hint">지정 동료가 정해지면 여기에 나타납니다.</p>'}</div>`.replace(/<\/div>\s*$/, '');
 }
 function notesBox() {
  return `  <p class="hint">동료가 말하는 동안 들은 것을 짧게 적으세요. 누가 말했는지 고르고 ‘기록 추가’를 누릅니다. 집에서 이 기록마다 수용 여부를 정합니다.</p>
@@ -886,5 +888,10 @@ window.addEventListener('popstate', e => {
  go(typeof st.st === 'number' ? st.st : 0, true);
 });
 function histInit() { try { history.replaceState(ME && ME.role === 'teacher' ? { tp: UI.tpage } : { st: UI.step }, '', location.search ? location.pathname + location.search : location.pathname) } catch (e) { } }
+
+function myDept() { const r = (CROSTER || []).find(x => x.name === (ME && ME.name)); return (r && r.dept) || '학과' }
+function fnames() { const d = myDept(), n = (ME && ME.name) || '이름', t = (TARGET && TARGET.name) || '동료이름';
+ return [['요약문', `요약문_${d}_학번_${n}`], ['보고서 초고(원문)', `보고서 초고_${d}_학번_${n}`], ['지정 동료 피드백', `${t} 피드백_${d}_학번_${n}`]] }
+function fnameBox() { return `<div class="fnbox"><b>📁 파일 이름은 이렇게 붙이세요</b><table class="tb fnt">${fnames().map(([k, v]) => `<tr><td>${k}</td><td><code>${esc(v)}</code></td></tr>`).join('')}</table><p class="hint" style="margin:4px 0 0">학과·학번·이름은 <b>내 것</b>을 씁니다. 피드백 파일 앞의 이름은 <b>피드백한 지정 동료의 이름</b>입니다. 예: <code>김하늘 피드백_기계공학과_20261234_이서연</code></p></div>` }
 
 boot();
